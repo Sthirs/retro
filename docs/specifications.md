@@ -178,8 +178,8 @@ Authentication is performed by the **backend**, which issues Retro's own session
 
 | Entry | Behavior |
 | --- | --- |
-| **Add meeting** (button) | Starts a new retrospective for the selected team and navigates into it. The creator becomes its facilitator. |
-| **Meetings** | Lists the team's **active** meetings. Each entry shows creation time, facilitator, current phase and participants, with a **Join** button. Below it, a list of **ended** meetings opens each one's summary (§8.3). |
+| **Add meeting** (button) | Asks for confirmation first ("Start a new meeting?"), then starts a new retrospective for the selected team and navigates into it. The creator becomes its facilitator. |
+| **Meetings** | Lists the team's **active** meetings. Each entry shows creation time, facilitator, current phase and participants, with a **Join** button. Below it, a list of **ended** meetings opens each one's summary (§8.3); team admins can delete an ended meeting from it (§8.4). |
 | **Tasks** | The team's task board (see §10). |
 | **Team settings** | Team management (see §5.2). |
 
@@ -213,6 +213,14 @@ Team members can open any ended meeting, which shows a read-only **summary** wit
 - **tasks** created during the meeting, with their **current** board status, their @mentions, and a link to the Tasks board filtered to the meeting. A task deleted from the board no longer appears.
 
 The summary has its own address inside the team pages (§15.2); opening an ended meeting's room leads there, and opening the summary of a meeting still running leads to its room. The individual meeting phases cannot be replayed.
+
+### 8.4 Deleting an ended meeting
+
+- A **team admin** can delete an **ended** meeting from the Meetings page's ended list. An active meeting cannot be deleted: it must be ended first.
+- A confirmation dialog is shown first, naming the meeting (date, duration, facilitator, number of groups) and what deletion means.
+- Deleting permanently removes the meeting with its participants, reflections, groups, votes and reactions, and therefore its summary, for everyone.
+- The **tasks** created in it stay on the team's Tasks board, without a link to the meeting (or to their group).
+- The team's meeting lists update live for every member (`meeting.deleted`, §11.2).
 
 ### 8.2 Common meeting UI
 
@@ -368,6 +376,7 @@ The summary has its own address inside the team pages (§15.2); opening an ended
 | `task.created` / `task.updated` / `task.moved` / `task.deleted` | task id, status, `clientId` of the tab that made the change (from its `X-Client-Id` header, else `null`), so that tab skips its own echo; the meeting room re-reads the state on a created or updated task (bursts merged into one reload), drops a deleted one, and ignores moves (its Tasks panel shows neither status nor position) | team channel, and the meeting channel of its meeting while that meeting is active |
 | `meeting.renamed` | title | meeting + team channel |
 | `meeting.started` / `meeting.ended` | meeting | team channel (`meeting.ended` also on the meeting channel) |
+| `meeting.deleted` | meeting id | team channel |
 | `meeting.updated` | meeting id (phase, facilitator or participants changed) | team channel |
 | `member.removed` | user | team channel |
 | `team.deleted` | — | team channel |
@@ -425,6 +434,7 @@ Constraints and mitigations:
 | Take over facilitator role | ✗ | ✗ | ✓ | — |
 | End meeting | ✗ | ✗ | ✗* | ✓ |
 | View ended meeting summary | ✗ | ✓ | ✓ | ✓ |
+| Delete ended meeting | ✗ | ✗ | ✓ | — |
 | Write/edit own reflections (until Group) | ✗ | ✓ | ✓ | ✓ |
 | Group cards, rename groups | ✗ | ✓ | ✓ | ✓ |
 | Vote, react, create tasks | ✗ | ✓ | ✓ | ✓ |
@@ -532,7 +542,7 @@ Notes:
   - Rich text references an image as `<img data-attachment-id="…" alt="…" width="…" height="…">`, never by URL. The server derives `reflection_attachments` / `task_attachments` from it on save (at most 10 images per content). A saved item may reference only attachments of its own team that it already referenced or that the saving user uploaded; any other reference is rejected with 400 `attachment_not_found`.
   - The backend serves them through `GET /attachments/{id}` to team members who uploaded the image or can see an item referencing it: a task, or a reflection whose meeting has left the Reflect phase. Successful responses are `image/webp` with long-lived `Cache-Control: private, immutable` headers.
   - A user can upload at most 60 images per hour and hold at most 50 attachments not referenced by any reflection or task. Unreferenced attachments older than 24 hours are removed by a periodic cleanup job.
-- **Cascade deletion**: every team-scoped table references `teams` (directly or through `meetings`) with `ON DELETE CASCADE`, so deleting a team removes all of its data (§5.1).
+- **Cascade deletion**: every team-scoped table references `teams` (directly or through `meetings`) with `ON DELETE CASCADE`, so deleting a team removes all of its data (§5.1). Deleting an ended meeting (§8.4) cascades to its participants, reflections, groups, votes and reactions; `tasks.meeting_id` and `tasks.group_id` are `ON DELETE SET NULL`, so its tasks stay on the board.
 - Seed data (50 greetings, each "Hello" in a different language with its pronunciation, and 50 icebreaker questions) is loaded by a migration. A new meeting takes one of each at random.
 
 ---
@@ -603,6 +613,7 @@ Base path: `/api/v1`. JSON throughout. Errors use [RFC 9457](https://www.rfc-edi
 | PATCH | `/meetings/{id}/settings` | `{ voteBudget, voteMaxPerGroup }`: vote budget / max per group (facilitator, until Vote ends; 400 `invalid_vote_settings` out of bounds, 409 `wrong_phase` after Vote) |
 | GET | `/meetings/{id}/settings/impact?voteBudget=&voteMaxPerGroup=` | `{ affected }`: how many people would lose votes under these limits, never who (facilitator, until Vote ends; 400 `invalid_vote_settings`, 409 `wrong_phase` after Vote, `meeting_ended`) |
 | POST | `/meetings/{id}/end` | End the meeting (facilitator) |
+| DELETE | `/meetings/{id}` | Delete an ended meeting (team admin, §8.4). 204. Errors: 403 `forbidden` (member), 404 `meeting_not_found` (also for non-members), 409 `meeting_active` |
 
 ### 14.4 Reflections, groups, votes, reactions
 

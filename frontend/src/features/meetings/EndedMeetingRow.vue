@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** An ended meeting in the Meetings page's "Ended" list (Meetings artboard). */
+/**
+ * An ended meeting in the Meetings page's "Ended" list (Meetings artboard),
+ * opening its summary; team admins also get a delete button (spec §8.4).
+ */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink } from 'vue-router';
@@ -10,7 +13,10 @@ import UserAvatar from '@/components/UserAvatar.vue';
 import { useDuration } from '@/features/meetings/useDuration';
 import { formatDate } from '@/lib/time';
 
-const props = defineProps<{ meeting: MeetingSummaryDto }>();
+const props = withDefaults(defineProps<{ meeting: MeetingSummaryDto; canDelete?: boolean }>(), {
+  canDelete: false,
+});
+const emit = defineEmits<{ delete: [] }>();
 const { t } = useI18n();
 const formatDuration = useDuration();
 
@@ -20,7 +26,7 @@ const duration = computed(() =>
 </script>
 
 <template>
-  <li>
+  <li class="item">
     <RouterLink
       class="row"
       :to="{ name: 'meeting-summary', params: { teamId: meeting.teamId, meetingId: meeting.id } }"
@@ -46,23 +52,62 @@ const duration = computed(() =>
         <AppIcon name="chevronRight" :size="16" />
       </span>
     </RouterLink>
+    <button
+      v-if="canDelete"
+      type="button"
+      class="delete"
+      :aria-label="t('meetings.deleteLabel', { title: meeting.title })"
+      @click="emit('delete')"
+    >
+      <AppIcon name="trash" :size="18" />
+    </button>
   </li>
 </template>
 
 <style scoped>
+.item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+}
+.item:has(.delete) {
+  padding-right: 12px;
+}
 .row {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 24px;
+  min-width: 0;
   min-height: 56px;
   box-sizing: border-box;
   padding: 10px 20px;
-  border-top: 1px solid var(--line);
   color: var(--text);
   text-decoration: none;
 }
+.item:has(.delete) .row {
+  padding-right: 8px;
+}
 .row:hover {
+  background: var(--well);
+}
+.delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+}
+.delete:hover {
   background: var(--well);
 }
 .row__title {

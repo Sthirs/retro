@@ -3,19 +3,23 @@
  * The team's meetings (spec §7.2, Meetings artboard): the active ones as
  * cards with Join, then the ended ones, each opening its summary. The list
  * follows the team channel, so a meeting started by a teammate shows up live
- * (the shell keeps the store loaded and subscribed).
+ * (the shell keeps the store loaded and subscribed). "Add meeting" asks for
+ * confirmation first; team admins can delete ended meetings (spec §8.4).
  */
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
+import type { MeetingSummaryDto } from '@/api/client';
 import AppIcon from '@/components/AppIcon.vue';
 import AppAlert from '@/components/ui/AppAlert.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import { useErrorText } from '@/composables/useErrorText';
 import { useStartMeeting } from '@/composables/useStartMeeting';
+import DeleteMeetingDialog from '@/features/meetings/DeleteMeetingDialog.vue';
 import EndedMeetingRow from '@/features/meetings/EndedMeetingRow.vue';
 import MeetingCard from '@/features/meetings/MeetingCard.vue';
+import StartMeetingDialog from '@/features/meetings/StartMeetingDialog.vue';
 import { useMeetingsStore } from '@/stores/meetings';
 import { useSessionStore } from '@/stores/session';
 import { useTeamsStore } from '@/stores/teams';
@@ -30,8 +34,16 @@ const starter = useStartMeeting();
 
 const teamId = computed(() => String(route.params.teamId));
 const team = computed(() => teams.byId(teamId.value));
+const isAdmin = computed(() => team.value?.role === 'admin');
 const ready = computed(() => store.loaded && store.teamId === teamId.value);
-const error = computed(() => starter.error.value ?? (ready.value ? null : store.error));
+const error = computed(() => (ready.value ? null : store.error));
+
+/** The ended meeting whose deletion is being confirmed. */
+const deleting = ref<MeetingSummaryDto | null>(null);
+function onDeleted(meetingId: string): void {
+  deleting.value = null;
+  store.remove(meetingId);
+}
 </script>
 
 <template>
@@ -49,12 +61,20 @@ const error = computed(() => starter.error.value ?? (ready.value ? null : store.
         variant="primary"
         size="touch"
         :disabled="starter.busy.value"
-        @click="starter.start(teamId)"
+        @click="starter.ask(teamId)"
       >
         <AppIcon name="plus" :size="16" />
         {{ t('meetings.add') }}
       </AppButton>
     </div>
+    <StartMeetingDialog
+      :open="starter.confirming.value === teamId"
+      :team-name="team.name"
+      :busy="starter.busy.value"
+      :error="starter.error.value"
+      @close="starter.cancel()"
+      @confirm="starter.start(teamId)"
+    />
 
     <AppAlert v-if="error">{{ errorText(error) }}</AppAlert>
 
@@ -76,13 +96,23 @@ const error = computed(() => starter.error.value ?? (ready.value ? null : store.
       <section class="ended" aria-labelledby="meetings-ended">
         <div class="ended__header">
           <h2 id="meetings-ended" class="section__title">{{ t('meetings.ended') }}</h2>
+          <span v-if="isAdmin && store.ended.length" class="ended__hint">{{
+            t('meetings.deleteHint')
+          }}</span>
         </div>
         <ul v-if="store.ended.length" class="ended__list">
-          <EndedMeetingRow v-for="meeting in store.ended" :key="meeting.id" :meeting="meeting" />
+          <EndedMeetingRow
+            v-for="meeting in store.ended"
+            :key="meeting.id"
+            :meeting="meeting"
+            :can-delete="isAdmin"
+            @delete="deleting = meeting"
+          />
         </ul>
         <p v-else class="ended__empty">{{ t('meetings.noEnded') }}</p>
       </section>
     </template>
+    <DeleteMeetingDialog :meeting="deleting" @close="deleting = null" @deleted="onDeleted" />
   </div>
 </template>
 
@@ -153,7 +183,16 @@ const error = computed(() => starter.error.value ?? (ready.value ? null : store.
   box-shadow: var(--shadow-panel);
 }
 .ended__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   padding: 16px 20px;
+}
+.ended__hint {
+  color: var(--muted);
+  font-size: 12px;
 }
 .ended__list {
   margin: 0;

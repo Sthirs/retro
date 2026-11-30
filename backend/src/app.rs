@@ -102,7 +102,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route(
             "/meetings/{meeting_id}",
-            patch(api::meetings::rename_meeting),
+            patch(api::meetings::rename_meeting).delete(api::meetings::delete_meeting),
         )
         .route(
             "/meetings/{meeting_id}/state",

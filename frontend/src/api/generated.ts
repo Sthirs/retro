@@ -1747,6 +1747,54 @@ export const acceptMeetingInvite = async (
   });
 };
 
+export type deleteMeetingResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteMeetingResponse403 = {
+  data: Problem;
+  status: 403;
+};
+
+export type deleteMeetingResponse404 = {
+  data: Problem;
+  status: 404;
+};
+
+export type deleteMeetingResponse409 = {
+  data: Problem;
+  status: 409;
+};
+
+export type deleteMeetingResponseSuccess = deleteMeetingResponse204 & {
+  headers: Headers;
+};
+export type deleteMeetingResponseError = (
+  deleteMeetingResponse403 | deleteMeetingResponse404 | deleteMeetingResponse409
+) & {
+  headers: Headers;
+};
+
+export type deleteMeetingResponse = deleteMeetingResponseSuccess | deleteMeetingResponseError;
+
+export const getDeleteMeetingUrl = (meetingId: string) => {
+  return `/api/v1/meetings/${meetingId}`;
+};
+
+/**
+ * @summary Deletes an ended meeting (team admin); its tasks stay on the board.
+ */
+export const deleteMeeting = async (
+  meetingId: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<deleteMeetingResponse> => {
+  return apiFetch<deleteMeetingResponse>(getDeleteMeetingUrl(meetingId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
 export type renameMeetingResponse200 = {
   data: MeetingStateDto;
   status: 200;

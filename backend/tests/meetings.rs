@@ -1197,3 +1197,110 @@ async fn an_admin_takes_over_from_a_facilitator_who_left() {
     let res = act(&app, &alice, m, "icebreaker/next", None).await;
     assert_eq!(res.status, 200, "{}", res.text());
 }
+
+/// `DELETE /api/v1/meetings/{id}`.
+async fn delete_meeting(app: &TestApp, token: &str, meeting: &str) -> common::TestResponse {
+    app.call(
+        "DELETE",
+        &format!("/api/v1/meetings/{meeting}"),
+        token,
+        None,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn an_admin_deletes_an_ended_meeting_and_its_tasks_stay() {
+    let app = TestApp::new().await;
+    let (alice, bob, _, team) = team_of_three(&app).await;
+    let (m, group) = app.discussing(&alice, team).await;
+    let res = app
+        .discuss_task(&alice, &m, &group, "<p>Fix CI</p>", &[])
+        .await;
+    assert_eq!(res.status, 201, "{}", res.text());
+    let task = TestApp::last_task(&res.json());
+    assert_eq!(act(&app, &alice, &m, "end", None).await.status, 200);
+
+    let res = delete_meeting(&app, &alice, &m).await;
+    assert_eq!(res.status, 204, "{}", res.text());
+
+    // The meeting and its summary are gone for everyone.
+    let res = app
+        .call("GET", &format!("/api/v1/meetings/{m}/summary"), &bob, None)
+        .await;
+    assert_eq!(res.status, 404);
+    assert_eq!(res.json()["code"], "meeting_not_found");
+    let ended = app
+        .call(
+            "GET",
+            &format!("/api/v1/teams/{team}/meetings?status=ended"),
+            &bob,
+            None,
+        )
+        .await
+        .json();
+    assert_eq!(ended.as_array().unwrap().len(), 0);
+    // Its reflections went with it.
+    let reflections = app
+        .db
+        .query_one_raw(Statement::from_string(
+            DbBackend::Postgres,
+            format!("SELECT count(*) AS n FROM reflections WHERE meeting_id = '{m}'"),
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(reflections.try_get::<i64>("", "n").unwrap(), 0);
+
+    // Its task stays on the board, no longer linked to the meeting.
+    let tasks = app
+        .call("GET", &format!("/api/v1/teams/{team}/tasks"), &bob, None)
+        .await
+        .json();
+    let tasks = tasks.as_array().unwrap();
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0]["id"], task.as_str());
+    assert_eq!(tasks[0]["meetingId"], Value::Null);
+    assert_eq!(tasks[0]["groupId"], Value::Null);
+
+    // Deleting it again finds nothing.
+    let res = delete_meeting(&app, &alice, &m).await;
+    assert_eq!(res.status, 404);
+    assert_eq!(res.json()["code"], "meeting_not_found");
+}
+
+#[tokio::test]
+async fn only_team_admins_delete_meetings() {
+    let app = TestApp::new().await;
+    let (alice, bob, _, team) = team_of_three(&app).await;
+    let meeting = start(&app, &bob, team).await;
+    let m = id(&meeting);
+    assert_eq!(act(&app, &bob, m, "end", None).await.status, 200);
+
+    // Even the meeting's own facilitator, when only a member.
+    let res = delete_meeting(&app, &bob, m).await;
+    assert_eq!(res.status, 403);
+
+    let outsider = app
+        .create_user("dave", "dave@example.com", "Dave Neri")
+        .await;
+    let res = delete_meeting(&app, &outsider, m).await;
+    assert_eq!(res.status, 404);
+    assert_eq!(res.json()["code"], "meeting_not_found");
+
+    let res = delete_meeting(&app, &alice, m).await;
+    assert_eq!(res.status, 204, "{}", res.text());
+}
+
+#[tokio::test]
+async fn a_running_meeting_cannot_be_deleted() {
+    let app = TestApp::new().await;
+    let (alice, _, _, team) = team_of_three(&app).await;
+    let meeting = start(&app, &alice, team).await;
+    let m = id(&meeting);
+
+    let res = delete_meeting(&app, &alice, m).await;
+    assert_eq!(res.status, 409);
+    assert_eq!(res.json()["code"], "meeting_active");
+    assert_eq!(state(&app, &alice, m).await["status"], "active");
+}

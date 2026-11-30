@@ -315,6 +315,19 @@ export default {
     noActive: 'No meeting is running. Start one with Add meeting.',
     noEnded: 'Ended meetings will show up here.',
     activeCount: '{count} active meeting | {count} active meetings',
+    startTitle: 'Start a new meeting?',
+    startText: 'A new retrospective for {team} will start now, with you as facilitator.',
+    startConfirm: 'Start meeting',
+    deleteHint: 'Admins can delete ended meetings',
+    deleteLabel: 'Delete {title}',
+    deleteTitle: 'Delete {title}?',
+    deleteFacts: '{date} · {duration} · facilitated by {facilitator} · {groups}',
+    deleteContent:
+      'Its reflections, groups, votes, reactions and summary are deleted for everyone.',
+    deleteTasks:
+      '{tasks} created in it stays on the Tasks board, without a link to the meeting. | {tasks} created in it stay on the Tasks board, without a link to the meeting.',
+    deleteIrreversible: "This can't be undone.",
+    deleteConfirm: 'Delete meeting',
   },
   phases: {
     icebreaker: 'Icebreaker',

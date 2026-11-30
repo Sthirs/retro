@@ -1,8 +1,11 @@
 import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
 
 import {
+  createTask,
   createTeam,
   deleteTeam,
+  discussMeeting,
+  meetingAction,
   meetingInvitePath,
   removeMember,
   renameMeeting,
@@ -16,11 +19,13 @@ import { AppShell } from '../pages/AppShell';
 import { MeetingRoomPage } from '../pages/MeetingRoomPage';
 import { MeetingsPage } from '../pages/MeetingsPage';
 import { SignInPage } from '../pages/SignInPage';
+import { TasksPage } from '../pages/TasksPage';
 import { TeamSettingsPage } from '../pages/TeamSettingsPage';
 
 const TEAM = 'Meetings E2E';
 const IVAN = USERS.ivan.username;
 const MEETING_ROOM = /\/teams\/[^/]+\/meetings\/[^/]+$/;
+const MEETINGS = /\/teams\/[^/]+\/meetings$/;
 
 // This spec owns ivan, jade and kai, so it never races the other specs.
 test.describe.configure({ mode: 'serial' });
@@ -65,6 +70,73 @@ test.describe('meetings', () => {
     return jade;
   }
 
+  test('Add meeting asks for confirmation before starting', async ({ page }) => {
+    const meetings = new MeetingsPage(page);
+    await meetings.goto(teamId);
+
+    // Cancel starts nothing.
+    await meetings.addMeeting.click();
+    await expect(meetings.startDialog).toBeVisible();
+    await expect(meetings.startDialog).toContainText(
+      `A new retrospective for ${TEAM} will start now, with you as facilitator.`,
+    );
+    await meetings.startDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(meetings.startDialog).toBeHidden();
+    await expect(page).toHaveURL(MEETINGS);
+    await expect(page.getByText('No meeting is running.')).toBeVisible();
+
+    // The menu's Add meeting asks too; confirming opens the new room.
+    await page.getByRole('navigation').getByRole('button', { name: 'Add meeting' }).click();
+    await expect(meetings.startDialog).toBeVisible();
+    await meetings.startDialog.getByRole('button', { name: 'Start meeting' }).click();
+    await expect(page).toHaveURL(MEETING_ROOM);
+    await new MeetingRoomPage(page).waitForIcebreaker();
+  });
+
+  test('an admin deletes an ended meeting; its tasks stay on the board', async ({
+    page,
+    browser,
+  }) => {
+    const jade = await jadeJoins(page, browser);
+    const { meetingId, groupId } = await discussMeeting(IVAN, teamId);
+    await createTask(IVAN, meetingId, groupId, '<p>Keep the pipeline green</p>');
+    await meetingAction(IVAN, meetingId, 'end');
+
+    // Jade, a member, sees the ended meeting but cannot delete it.
+    const jadeMeetings = new MeetingsPage(jade);
+    await jadeMeetings.goto(teamId);
+    await expect(jadeMeetings.endedRow('Retro #1')).toBeVisible();
+    await expect(jadeMeetings.deleteButton('Retro #1')).toHaveCount(0);
+    await expect(jadeMeetings.deleteHint).toHaveCount(0);
+
+    // Ivan, the admin, opens the dialog and changes his mind.
+    const meetings = new MeetingsPage(page);
+    await meetings.goto(teamId);
+    await expect(meetings.deleteHint).toBeVisible();
+    await meetings.deleteButton('Retro #1').click();
+    const dialog = meetings.deleteDialog('Retro #1');
+    await expect(dialog).toContainText(`facilitated by ${USERS.ivan.name} · 1 group`);
+    await expect(dialog).toContainText(
+      '1 task created in it stays on the Tasks board, without a link to the meeting.',
+    );
+    await expect(dialog).toContainText("This can't be undone.");
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(meetings.endedRow('Retro #1')).toBeVisible();
+
+    // He deletes it: gone for him, and live for Jade.
+    await meetings.deleteMeeting('Retro #1');
+    await expect(meetings.endedRow('Retro #1')).toHaveCount(0);
+    await expect(page.getByText('Ended meetings will show up here.')).toBeVisible();
+    await expect(jadeMeetings.endedRow('Retro #1')).toHaveCount(0);
+
+    // Its task stays on the board.
+    const tasks = new TasksPage(page);
+    await tasks.goto(teamId);
+    await expect(tasks.card('Keep the pipeline green')).toBeVisible();
+    await jade.context().close();
+  });
+
   test('start, icebreaker, transfer and end, live for everyone', async ({ page, browser }) => {
     const jade = await jadeJoins(page, browser);
     const jadeMeetings = new MeetingsPage(jade);
@@ -74,7 +146,7 @@ test.describe('meetings', () => {
     // Ivan starts a meeting and lands in its room as the facilitator.
     const meetings = new MeetingsPage(page);
     await meetings.goto(teamId);
-    await meetings.addMeeting.click();
+    await meetings.startMeeting();
     await expect(page).toHaveURL(MEETING_ROOM);
     const ivanRoom = new MeetingRoomPage(page);
     await ivanRoom.waitForIcebreaker();
@@ -163,7 +235,7 @@ test.describe('meetings', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const meetings = new MeetingsPage(page);
     await meetings.goto(teamId);
-    await meetings.addMeeting.click();
+    await meetings.startMeeting();
     const room = new MeetingRoomPage(page);
     await room.waitForIcebreaker();
 
@@ -194,7 +266,7 @@ test.describe('meetings', () => {
   }) => {
     const meetings = new MeetingsPage(page);
     await meetings.goto(teamId);
-    await meetings.addMeeting.click();
+    await meetings.startMeeting();
     await expect(page).toHaveURL(MEETING_ROOM);
     const room = new MeetingRoomPage(page);
     await room.waitForIcebreaker();

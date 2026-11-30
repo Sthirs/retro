@@ -67,6 +67,7 @@ use crate::{
         api::meetings::next_phase,
         api::meetings::set_facilitator,
         api::meetings::end_meeting,
+        api::meetings::delete_meeting,
         api::meetings::set_timer,
         api::meetings::set_ready,
         api::reflections::create_reflection,

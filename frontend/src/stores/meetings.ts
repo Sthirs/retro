@@ -83,6 +83,11 @@ export const useMeetingsStore = defineStore('meetings', () => {
     if (participant) participant.online = online;
   }
 
+  /** Drops a meeting the user just deleted; teammates get `meeting.deleted`. */
+  function remove(meetingId: string): void {
+    meetings.value = meetings.value.filter((m) => m.id !== meetingId);
+  }
+
   return {
     teamId,
     meetings,
@@ -93,6 +98,7 @@ export const useMeetingsStore = defineStore('meetings', () => {
     load,
     reloadSoon,
     applyPresence,
+    remove,
     reset,
   };
 });

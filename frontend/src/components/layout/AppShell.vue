@@ -11,11 +11,10 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import AppIcon from '@/components/AppIcon.vue';
 import type { IconName } from '@/components/icons';
 import AppTopBar from '@/components/layout/AppTopBar.vue';
-import AppAlert from '@/components/ui/AppAlert.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import { useChannel } from '@/composables/useChannel';
-import { useErrorText } from '@/composables/useErrorText';
 import { useStartMeeting } from '@/composables/useStartMeeting';
+import StartMeetingDialog from '@/features/meetings/StartMeetingDialog.vue';
 import { useMeetingsStore } from '@/stores/meetings';
 import { useTeamsStore } from '@/stores/teams';
 
@@ -36,7 +35,6 @@ const viewKey = computed(() =>
 
 const meetings = useMeetingsStore();
 const starter = useStartMeeting();
-const errorText = useErrorText();
 
 // The team's meetings feed the Meetings badge and page; teammates' changes
 // arrive on the team channel (spec §11.1).
@@ -96,12 +94,19 @@ const entries: { name: string; label: string; icon: IconName }[] = [
           size="touch"
           block
           :disabled="starter.busy.value"
-          @click="starter.start(teamId)"
+          @click="starter.ask(teamId)"
         >
           <AppIcon name="plus" :size="16" />
           {{ t('meetings.add') }}
         </AppButton>
-        <AppAlert v-if="starter.error.value">{{ errorText(starter.error.value) }}</AppAlert>
+        <StartMeetingDialog
+          :open="starter.confirming.value === teamId"
+          :team-name="teams.byId(teamId)?.name ?? ''"
+          :busy="starter.busy.value"
+          :error="starter.error.value"
+          @close="starter.cancel()"
+          @confirm="starter.start(teamId)"
+        />
         <RouterLink
           v-for="entry in entries"
           :key="entry.name"

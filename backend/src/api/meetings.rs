@@ -820,6 +820,29 @@ pub async fn end_meeting(
     Ok(Json(state_of(&state, meeting_id, user.id).await?))
 }
 
+/// Deletes an ended meeting (team admin); its tasks stay on the board.
+#[utoipa::path(
+    delete,
+    path = "/api/v1/meetings/{meeting_id}",
+    tag = "meetings",
+    security(("bearer" = [])),
+    params(("meeting_id" = Uuid, Path, description = "Meeting id")),
+    responses(
+        (status = 204, description = "Deleted"),
+        (status = 403, body = Problem, content_type = "application/problem+json", description = "Not a team admin"),
+        (status = 404, body = Problem, content_type = "application/problem+json", description = "`meeting_not_found`"),
+        (status = 409, body = Problem, content_type = "application/problem+json", description = "`meeting_active`: the meeting has not ended"),
+    )
+)]
+pub async fn delete_meeting(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path(meeting_id): Path<Uuid>,
+) -> AppResult<StatusCode> {
+    meetings::delete(&state.db, meeting_id, user.id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// The meeting invite link.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]

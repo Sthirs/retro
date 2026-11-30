@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useMeetingsStore } from '@/stores/meetings';
 
@@ -47,6 +47,19 @@ describe('meetings store', () => {
     store.applyPresence('0190a4e0-0000-7000-8000-0000000000ff', BOB.id, true);
     store.applyPresence(MEETING_ID, '0190a4e0-0000-7000-8000-0000000000ee', true);
     expect(JSON.stringify(store.meetings)).toBe(before);
+  });
+
+  it('a list request in flight when a meeting is removed does not bring it back', async () => {
+    const { store } = await loaded();
+    let respond!: (route: { status: number; body: unknown }) => void;
+    mockFetch({ [LIST]: () => new Promise((resolve) => (respond = resolve)) });
+    const pending = store.load(TEAM_ID);
+    await vi.waitFor(() => expect(respond).toBeDefined());
+
+    store.remove(MEETING_ID);
+    respond({ status: 200, body: [meetingSummary()] });
+    await pending;
+    expect(store.meetings).toEqual([]);
   });
 
   it('does nothing before a list is loaded', () => {

@@ -210,6 +210,53 @@ describe('Meetings page', () => {
     expect(router.currentRoute.value.params.meetingId).toBe(MEETING_ID);
   });
 
+  it('keeps the dialog open when the room fails to open, and retries without a new meeting', async () => {
+    const { calls } = mockFetch({
+      ...routes(() => []),
+      [`POST /api/v1/teams/${TEAM_ID}/meetings`]: { status: 201, body: meetingState() },
+      [`POST /api/v1/teams/${TEAM_ID}/meetings/${MEETING_ID}/join`]: {
+        status: 200,
+        body: meetingState(),
+      },
+    });
+    const { wrapper, router } = await open();
+    const starts = () =>
+      calls.filter((c) => c.method === 'POST' && c.path.endsWith(`/teams/${TEAM_ID}/meetings`));
+    // The room's page fails to load once (e.g. a stale chunk after a deploy).
+    let failNext = true;
+    const removeGuard = router.beforeEach((to) => {
+      if (to.name === 'meeting-room' && failNext) {
+        failNext = false;
+        throw new Error('chunk load failed');
+      }
+    });
+    const confirm = async () => {
+      await wrapper
+        .get('dialog[open]')
+        .findAll('button')
+        .find((b) => b.text() === 'Start meeting')!
+        .trigger('click');
+      await flushPromises();
+    };
+
+    await wrapper
+      .findAll('button')
+      .filter((b) => b.text() === 'Add meeting')[1]!
+      .trigger('click');
+    await flushPromises();
+    await confirm();
+    expect(starts()).toHaveLength(1);
+    expect(router.currentRoute.value.name).toBe('team-meetings');
+    const dialog = wrapper.get('dialog[open]');
+    expect(dialog.find('[role="alert"]').exists()).toBe(true);
+
+    await confirm();
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('meeting-room'));
+    expect(router.currentRoute.value.params.meetingId).toBe(MEETING_ID);
+    expect(starts()).toHaveLength(1);
+    removeGuard();
+  });
+
   it("the menu's Add meeting asks for confirmation too", async () => {
     const { calls } = mockFetch({
       ...routes(() => []),

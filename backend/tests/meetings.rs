@@ -1220,6 +1220,14 @@ async fn an_admin_deletes_an_ended_meeting_and_its_tasks_stay() {
     assert_eq!(res.status, 201, "{}", res.text());
     let task = TestApp::last_task(&res.json());
     assert_eq!(act(&app, &alice, &m, "end", None).await.status, 200);
+    // Another ended meeting of the team, with its own task, must survive.
+    let (other, other_group) = app.discussing(&alice, team).await;
+    let res = app
+        .discuss_task(&alice, &other, &other_group, "<p>Keep me</p>", &[])
+        .await;
+    assert_eq!(res.status, 201, "{}", res.text());
+    let other_task = TestApp::last_task(&res.json());
+    assert_eq!(act(&app, &alice, &other, "end", None).await.status, 200);
 
     let res = delete_meeting(&app, &alice, &m).await;
     assert_eq!(res.status, 204, "{}", res.text());
@@ -1239,7 +1247,18 @@ async fn an_admin_deletes_an_ended_meeting_and_its_tasks_stay() {
         )
         .await
         .json();
-    assert_eq!(ended.as_array().unwrap().len(), 0);
+    let ended = ended.as_array().unwrap();
+    assert_eq!(ended.len(), 1);
+    assert_eq!(ended[0]["id"], other.as_str());
+    let res = app
+        .call(
+            "GET",
+            &format!("/api/v1/meetings/{other}/summary"),
+            &bob,
+            None,
+        )
+        .await;
+    assert_eq!(res.status, 200, "{}", res.text());
     // Its reflections went with it.
     let reflections = app
         .db
@@ -1258,10 +1277,13 @@ async fn an_admin_deletes_an_ended_meeting_and_its_tasks_stay() {
         .await
         .json();
     let tasks = tasks.as_array().unwrap();
-    assert_eq!(tasks.len(), 1);
-    assert_eq!(tasks[0]["id"], task.as_str());
-    assert_eq!(tasks[0]["meetingId"], Value::Null);
-    assert_eq!(tasks[0]["groupId"], Value::Null);
+    assert_eq!(tasks.len(), 2);
+    let find = |id: &str| tasks.iter().find(|t| t["id"] == id).unwrap();
+    assert_eq!(find(&task)["meetingId"], Value::Null);
+    assert_eq!(find(&task)["groupId"], Value::Null);
+    // The other meeting's task keeps both links.
+    assert_eq!(find(&other_task)["meetingId"], other.as_str());
+    assert_eq!(find(&other_task)["groupId"], other_group.as_str());
 
     // Deleting it again finds nothing.
     let res = delete_meeting(&app, &alice, &m).await;

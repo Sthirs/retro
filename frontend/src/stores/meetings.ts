@@ -85,9 +85,11 @@ export const useMeetingsStore = defineStore('meetings', () => {
 
   /** Drops a meeting the user just deleted; teammates get `meeting.deleted`. */
   function remove(meetingId: string): void {
-    // A list request already in flight may predate the deletion: drop it.
+    // A list request already in flight may predate the deletion: drop it, and
+    // reload instead, so other changes it carried are not lost.
     loadSeq++;
     meetings.value = meetings.value.filter((m) => m.id !== meetingId);
+    reloadSoon();
   }
 
   return {

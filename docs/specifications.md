@@ -219,6 +219,7 @@ The summary has its own address inside the team pages (§15.2); opening an ended
 - A **team admin** can delete an **ended** meeting from the Meetings page's ended list. An active meeting cannot be deleted: it must be ended first.
 - A confirmation dialog is shown first, naming the meeting (date, duration, facilitator, number of groups) and what deletion means.
 - Deleting permanently removes the meeting with its participants, reflections, groups, votes and reactions, and therefore its summary, for everyone.
+- Images that only its reflections reference are deleted with it at once; an image a task also uses stays (§13).
 - The **tasks** created in it stay on the team's Tasks board, without a link to the meeting (or to their group).
 - The team's meeting lists update live for every member (`meeting.deleted`, §11.2).
 
@@ -542,7 +543,7 @@ Notes:
   - Rich text references an image as `<img data-attachment-id="…" alt="…" width="…" height="…">`, never by URL. The server derives `reflection_attachments` / `task_attachments` from it on save (at most 10 images per content). A saved item may reference only attachments of its own team that it already referenced or that the saving user uploaded; any other reference is rejected with 400 `attachment_not_found`.
   - The backend serves them through `GET /attachments/{id}` to team members who uploaded the image or can see an item referencing it: a task, or a reflection whose meeting has left the Reflect phase. Successful responses are `image/webp` with long-lived `Cache-Control: private, immutable` headers.
   - A user can upload at most 60 images per hour and hold at most 50 attachments not referenced by any reflection or task. Unreferenced attachments older than 24 hours are removed by a periodic cleanup job.
-- **Cascade deletion**: every team-scoped table references `teams` (directly or through `meetings`) with `ON DELETE CASCADE`, so deleting a team removes all of its data (§5.1). Deleting an ended meeting (§8.4) cascades to its participants, reflections, groups, votes and reactions; `tasks.meeting_id` and `tasks.group_id` are `ON DELETE SET NULL`, so its tasks stay on the board.
+- **Cascade deletion**: every team-scoped table references `teams` (directly or through `meetings`) with `ON DELETE CASCADE`, so deleting a team removes all of its data (§5.1). Deleting an ended meeting (§8.4) cascades to its participants, reflections, groups, votes and reactions, and deletes in the same transaction the attachments its reflections referenced that nothing else references; `tasks.meeting_id` and `tasks.group_id` are `ON DELETE SET NULL`, so its tasks stay on the board.
 - Seed data (50 greetings, each "Hello" in a different language with its pronunciation, and 50 icebreaker questions) is loaded by a migration. A new meeting takes one of each at random.
 
 ---

@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::{
     domain::{
-        discuss, groups, random_token, teams,
+        attachments, discuss, groups, random_token, teams,
         timer::{self, Timer, TimerAction},
         votes,
     },
@@ -971,8 +971,9 @@ pub async fn end(
 }
 
 /// Deletes an ended meeting (team admin). Its participants, reflections,
-/// groups, votes and reactions go with it (`ON DELETE CASCADE`); its tasks stay
-/// on the board, unlinked (`ON DELETE SET NULL`, spec §8.4).
+/// groups, votes and reactions go with it (`ON DELETE CASCADE`), and so do the
+/// images only its reflections referenced; its tasks stay on the board,
+/// unlinked (`ON DELETE SET NULL`, spec §8.4).
 pub async fn delete(
     db: &(impl TransactionTrait + ConnectionTrait),
     meeting_id: Uuid,
@@ -993,7 +994,10 @@ pub async fn delete(
         json!({ "meetingId": meeting.id }),
     )
     .await?;
+    let images = attachments::of_meeting_reflections(&txn, meeting.id).await?;
     meeting::Entity::delete_by_id(meeting.id).exec(&txn).await?;
+    // An image a task (or another meeting's reflection) still uses stays.
+    attachments::delete_unreferenced(&txn, &images).await?;
     txn.commit().await?;
     Ok(())
 }

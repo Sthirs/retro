@@ -457,6 +457,82 @@ async fn deleting_the_team_deletes_its_images() {
 }
 
 #[tokio::test]
+async fn deleting_an_ended_meeting_deletes_its_reflection_images() {
+    let app = TestApp::new().await;
+    let alice = app.token_for("alice").await;
+    let team = create_team(&app, &alice, "Platform").await;
+    let res = app
+        .call(
+            "POST",
+            &format!("/api/v1/teams/{team}/meetings"),
+            &alice,
+            None,
+        )
+        .await;
+    assert_eq!(res.status, 201, "{}", res.text());
+    let meeting = res.json()["id"].as_str().unwrap().to_owned();
+    let next = format!("/api/v1/meetings/{meeting}/phase/next");
+    assert_eq!(app.call("POST", &next, &alice, None).await.status, 200);
+
+    // Two images in reflections; the second one also goes into a task.
+    let only_reflection = uploaded(&app, &alice, team).await;
+    let also_task = uploaded(&app, &alice, team).await;
+    for id in [&only_reflection, &also_task] {
+        let res = app
+            .call(
+                "POST",
+                &format!("/api/v1/meetings/{meeting}/reflections"),
+                &alice,
+                Some(json!({ "column": "plus", "content": img(id) })),
+            )
+            .await;
+        assert_eq!(res.status, 201, "{}", res.text());
+    }
+    for _ in 0..3 {
+        let res = app.call("POST", &next, &alice, None).await;
+        assert_eq!(res.status, 200, "{}", res.text());
+    }
+    let state = app
+        .get_with_token(&format!("/api/v1/meetings/{meeting}/state"), &alice)
+        .await
+        .json();
+    assert_eq!(state["phase"], "discuss");
+    let group = state["discussGroupId"].as_str().unwrap().to_owned();
+    let res = app
+        .discuss_task(&alice, &meeting, &group, &img(&also_task), &[])
+        .await;
+    assert_eq!(res.status, 201, "{}", res.text());
+    let res = app
+        .call(
+            "POST",
+            &format!("/api/v1/meetings/{meeting}/end"),
+            &alice,
+            None,
+        )
+        .await;
+    assert_eq!(res.status, 200, "{}", res.text());
+
+    let res = app
+        .call(
+            "DELETE",
+            &format!("/api/v1/meetings/{meeting}"),
+            &alice,
+            None,
+        )
+        .await;
+    assert_eq!(res.status, 204, "{}", res.text());
+
+    // The image only the reflections used is gone at once, so it no longer
+    // counts as pending; the task's image stays.
+    let left = |id: &str| attachment::Entity::find_by_id(id.parse::<Uuid>().unwrap()).one(&app.db);
+    assert!(left(&only_reflection).await.unwrap().is_none());
+    assert_eq!(fetch(&app, &alice, &only_reflection).await.status, 404);
+    assert!(left(&also_task).await.unwrap().is_some());
+    assert_eq!(fetch(&app, &alice, &also_task).await.status, 200);
+    assert_eq!(attachment::Entity::find().count(&app.db).await.unwrap(), 1);
+}
+
+#[tokio::test]
 async fn cleanup_skips_images_a_save_is_referencing() {
     let app = TestApp::new().await;
     let alice = app.token_for("alice").await;

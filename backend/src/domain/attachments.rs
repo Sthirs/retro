@@ -279,6 +279,76 @@ pub async fn set_references(
 const UNREFERENCED: &str = "NOT EXISTS (SELECT 1 FROM task_attachments t WHERE t.attachment_id = a.id) \
      AND NOT EXISTS (SELECT 1 FROM reflection_attachments r WHERE r.attachment_id = a.id)";
 
+/// `$1, $2, …, $n`, for an `IN (…)` list of `n` values.
+fn placeholders(n: usize) -> String {
+    (1..=n)
+        .map(|i| format!("${i}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The attachments the reflections of `meeting_id` reference.
+pub async fn of_meeting_reflections(
+    db: &impl ConnectionTrait,
+    meeting_id: Uuid,
+) -> Result<Vec<Uuid>, AppError> {
+    let rows = db
+        .query_all_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT DISTINCT ra.attachment_id FROM reflection_attachments ra \
+             JOIN reflections r ON r.id = ra.reflection_id WHERE r.meeting_id = $1",
+            [meeting_id.into()],
+        ))
+        .await?;
+    rows.iter()
+        .map(|row| row.try_get::<Uuid>("", "attachment_id").map_err(Into::into))
+        .collect()
+}
+
+/// Deletes those of `ids` that nothing references any more, inside the
+/// caller's transaction (e.g. after deleting their meeting's reflections).
+/// Returns how many were deleted.
+///
+/// Like [`cleanup`], it locks the rows first (waiting for a save that is
+/// referencing one), then checks the references again in a new statement.
+pub async fn delete_unreferenced(
+    txn: &impl ConnectionTrait,
+    ids: &[Uuid],
+) -> Result<u64, AppError> {
+    if ids.is_empty() {
+        return Ok(0);
+    }
+    txn.query_all_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        format!(
+            "SELECT a.id FROM attachments a WHERE a.id IN ({}) FOR UPDATE",
+            placeholders(ids.len())
+        ),
+        ids.iter().map(|&id| Value::from(id)).collect::<Vec<_>>(),
+    ))
+    .await?;
+    delete_locked_unreferenced(txn, ids).await
+}
+
+/// Deletes those of `ids`, already locked by the caller, that nothing
+/// references.
+async fn delete_locked_unreferenced(
+    txn: &impl ConnectionTrait,
+    ids: &[Uuid],
+) -> Result<u64, AppError> {
+    let result = txn
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            format!(
+                "DELETE FROM attachments a WHERE a.id IN ({}) AND {UNREFERENCED}",
+                placeholders(ids.len())
+            ),
+            ids.iter().map(|&id| Value::from(id)).collect::<Vec<_>>(),
+        ))
+        .await?;
+    Ok(result.rows_affected())
+}
+
 /// Deletes attachments that nothing references and that are older than
 /// [`ORPHAN_TTL`]. Idempotent, so every replica may run it. Returns how many
 /// were deleted.
@@ -310,21 +380,9 @@ pub async fn cleanup(db: &(impl TransactionTrait + ConnectionTrait)) -> Result<u
             txn.commit().await?;
             return Ok(deleted);
         }
-        let placeholders = (1..=ids.len())
-            .map(|i| format!("${i}"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let result = txn
-            .execute_raw(Statement::from_sql_and_values(
-                DbBackend::Postgres,
-                format!(
-                    "DELETE FROM attachments a WHERE a.id IN ({placeholders}) AND {UNREFERENCED}"
-                ),
-                ids.iter().map(|&id| Value::from(id)).collect::<Vec<_>>(),
-            ))
-            .await?;
+        let result = delete_locked_unreferenced(&txn, &ids).await?;
         txn.commit().await?;
-        deleted += result.rows_affected();
+        deleted += result;
         if ids.len() < CLEANUP_BATCH {
             return Ok(deleted);
         }

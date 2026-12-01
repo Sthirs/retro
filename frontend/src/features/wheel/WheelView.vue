@@ -16,12 +16,14 @@ import AppButton from '@/components/ui/AppButton.vue';
 import { useErrorText } from '@/composables/useErrorText';
 import SpinWheel from '@/features/wheel/SpinWheel.vue';
 import { randomIndex, secureRandom, stopRotation } from '@/features/wheel/wheel';
+import { useSessionStore } from '@/stores/session';
 
-const SPIN_MS = 4000;
+const SPIN_MS = 3200;
 
 const { t } = useI18n();
 const translateError = useErrorText();
 const route = useRoute();
+const session = useSessionStore();
 
 const teamId = computed(() => String(route.params.teamId));
 const members = ref<MemberDto[]>([]);
@@ -117,66 +119,94 @@ watch(teamId, () => {
     <AppAlert v-if="error">{{ translateError(error) }}</AppAlert>
 
     <div v-if="loaded && !error" class="wheel-page__body">
-      <section class="panel" :aria-label="t('wheel.membersLabel')">
-        <h2 class="panel__title">{{ t('wheel.members') }}</h2>
-        <p class="panel__count">
-          {{ t('wheel.count', { count: onWheel.length, total: members.length }) }}
-        </p>
+      <section class="stage" :aria-label="t('wheel.wheel')">
+        <SpinWheel
+          :members="segments"
+          :rotation="rotation"
+          :duration-ms="durationMs"
+          :disabled="spinning || segments.length === 0"
+          @spin="spin"
+        />
+
+        <div class="stage__below">
+          <div role="status" aria-live="polite" data-testid="wheel-result">
+            <div v-if="picked" class="pick">
+              <UserAvatar
+                :user-id="picked.id"
+                :name="picked.displayName"
+                :picture-version="picked.pictureVersion"
+                :size="56"
+              />
+              <div class="pick__text">
+                <span class="pick__label">{{ t('wheel.pick') }}</span>
+                <span class="pick__name" data-testid="wheel-picked">{{ picked.displayName }}</span>
+              </div>
+              <AppButton size="touch" :disabled="spinning" @click="spin">
+                <AppIcon name="refresh" :size="16" />
+                {{ t('wheel.spinAgain') }}
+              </AppButton>
+            </div>
+          </div>
+
+          <p v-if="!picked" class="stage__hint" data-testid="wheel-hint">
+            <template v-if="segments.length === 0">{{ t('wheel.empty') }}</template>
+            <i18n-t v-else keypath="wheel.idle" :plural="segments.length" tag="span">
+              <template #spin>
+                <strong class="stage__strong">{{ t('wheel.spin') }}</strong>
+              </template>
+              <template #count>{{ segments.length }}</template>
+            </i18n-t>
+          </p>
+        </div>
+      </section>
+
+      <aside class="panel" aria-labelledby="wheel-list-title">
+        <div class="panel__head">
+          <h2 id="wheel-list-title" class="panel__title">{{ t('wheel.listTitle') }}</h2>
+          <i18n-t keypath="wheel.count" tag="span" class="panel__count" data-testid="wheel-count">
+            <template #count>
+              <strong class="panel__strong">{{ onWheel.length }}</strong>
+            </template>
+            <template #total>{{ members.length }}</template>
+          </i18n-t>
+        </div>
+        <p class="panel__hint">{{ t('wheel.hint') }}</p>
         <ul class="members">
           <li v-for="member in sorted" :key="member.user.id">
-            <label class="member">
+            <label class="member" :class="{ 'member--absent': absent.has(member.user.id) }">
               <input
                 type="checkbox"
-                class="member__check"
+                class="member__input"
                 :checked="!absent.has(member.user.id)"
                 :disabled="spinning"
                 @change="setPresent(member.user.id, ($event.target as HTMLInputElement).checked)"
               />
+              <span class="member__box" aria-hidden="true">
+                <AppIcon
+                  v-if="!absent.has(member.user.id)"
+                  name="check"
+                  :size="15"
+                  :stroke-width="3"
+                />
+              </span>
               <UserAvatar
                 :user-id="member.user.id"
                 :name="member.user.displayName"
                 :picture-version="member.user.pictureVersion"
-                :size="28"
+                :size="30"
               />
-              <span class="member__name">{{ member.user.displayName }}</span>
+              <span class="member__name">{{
+                member.user.id === session.user?.id
+                  ? t('wheel.you', { name: member.user.displayName })
+                  : member.user.displayName
+              }}</span>
+              <span v-if="absent.has(member.user.id)" class="member__absent">{{
+                t('wheel.absent')
+              }}</span>
             </label>
           </li>
         </ul>
-      </section>
-
-      <section class="stage">
-        <SpinWheel
-          v-if="segments.length"
-          :members="segments"
-          :rotation="rotation"
-          :duration-ms="durationMs"
-        />
-        <div v-else class="stage__empty">
-          <span class="stage__icon" aria-hidden="true"><AppIcon name="wheel" :size="26" /></span>
-          <p>{{ t('wheel.empty') }}</p>
-        </div>
-        <AppButton
-          variant="primary"
-          size="page"
-          :disabled="spinning || segments.length === 0"
-          @click="spin"
-        >
-          {{ spinning ? t('wheel.spinning') : t('wheel.spin') }}
-        </AppButton>
-        <p class="stage__result" role="status" data-testid="wheel-result">
-          <template v-if="picked">
-            <UserAvatar
-              :user-id="picked.id"
-              :name="picked.displayName"
-              :picture-version="picked.pictureVersion"
-              :size="36"
-            />
-            <span data-testid="wheel-picked">{{
-              t('wheel.picked', { name: picked.displayName })
-            }}</span>
-          </template>
-        </p>
-      </section>
+      </aside>
     </div>
   </div>
 </template>
@@ -209,99 +239,173 @@ watch(teamId, () => {
 .wheel-page__body {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: 20px;
   align-items: flex-start;
 }
-.panel {
-  display: flex;
-  flex: 1 1 260px;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 360px;
-  padding: 20px;
+.stage,
+.panel,
+.pick {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-panel);
 }
+.stage {
+  display: flex;
+  flex: 999 1 480px;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  min-width: 0;
+  padding: 32px 24px;
+}
+.stage__below {
+  width: 440px;
+  max-width: 100%;
+}
+.stage__hint {
+  margin: 0;
+  padding: 18px 22px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-panel);
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+.stage__strong {
+  color: var(--text);
+}
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+}
+.pick__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pick__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pick__name {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.panel {
+  display: flex;
+  flex: 1 1 300px;
+  flex-direction: column;
+  gap: 10px;
+  align-self: flex-start;
+  min-width: 0;
+  padding: 18px 12px;
+}
+.panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+}
 .panel__title {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 .panel__count {
+  font-size: 13px;
+  color: var(--muted);
+}
+.panel__strong {
+  color: var(--text);
+}
+.panel__hint {
   margin: 0;
+  padding: 0 12px;
   font-size: 13px;
   color: var(--muted);
 }
 .members {
   display: flex;
   flex-direction: column;
-  margin: 4px 0 0;
+  gap: 2px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 .member {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 8px;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 12px;
   border-radius: var(--radius-control);
-  font-size: 14px;
-  color: var(--text);
   cursor: pointer;
 }
 .member:hover {
   background: var(--well);
 }
-.member__check {
-  width: 18px;
-  height: 18px;
+.member:has(.member__input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+/* Transparent over the whole row: the real control, drawn by .member__box. */
+.member__input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  accent-color: var(--accent);
+  opacity: 0;
+  cursor: inherit;
+}
+.member__box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.member--absent .member__box {
+  border: 2px solid var(--muted);
+  background: transparent;
+}
+.member__input:focus-visible + .member__box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .member__name {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.stage {
-  display: flex;
-  flex: 999 1 320px;
-  flex-direction: column;
-  align-items: center;
-  gap: 20px;
-}
-.stage__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding: 48px 28px;
+.member--absent .member__name {
   color: var(--muted);
-  text-align: center;
 }
-.stage__empty p {
-  margin: 0;
-}
-.stage__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-.stage__result {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
+.member__absent {
+  font-size: 12px;
+  color: var(--muted);
 }
 </style>

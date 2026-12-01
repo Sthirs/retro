@@ -187,10 +187,10 @@ Authentication is performed by the **backend**, which issues Retro's own session
 ### 7.3 Wheel
 
 - The **Wheel** page picks one member of the team at random, for example who facilitates the next meeting or who speaks first.
-- It lists every member of the team (avatar and name, sorted by name), each with a checkbox. **All members are ticked** when the page opens. Unticking a member, for example because they are absent, takes them off the wheel; ticking them again puts them back. The page shows how many members are on the wheel.
-- The wheel shows one segment per ticked member, labelled with their first name, and a fixed pointer at the top.
-- **Spin** draws the member first, uniformly among the ticked members, with the browser's cryptographic random generator. The wheel then turns for a few seconds and stops with the pointer on that member, who is announced by name and avatar. With reduced motion (`prefers-reduced-motion`) the wheel stops at once.
-- While the wheel turns, **Spin** and the checkboxes are disabled. Changing who is ticked clears the last pick. With nobody ticked the wheel is hidden and **Spin** is disabled.
+- It lists every member of the team under **On the wheel** (avatar and name, sorted by name; the signed-in user is marked "(you)"), each with a checkbox. **All members are ticked** when the page opens. Unticking a member, for example because they are absent, takes them off the wheel and marks them **Absent**; ticking them again puts them back. The list shows how many members are on the wheel ("5 of 6").
+- The wheel shows one segment per ticked member, labelled with their first name, a fixed pointer at the top and the **Spin** button in its centre. Below it, a hint says how many people are on the wheel.
+- **Spin** draws the member first, uniformly among the ticked members, with the browser's cryptographic random generator. The wheel then turns for a few seconds and stops with the pointer on that member, who is announced as **Today's pick** by name and avatar, with a **Spin again** button that spins once more. With reduced motion (`prefers-reduced-motion`) the wheel stops at once.
+- While the wheel turns, **Spin** and the checkboxes are disabled. Changing who is ticked clears the last pick. With nobody ticked the wheel is an empty ring, **Spin** is disabled and the hint asks to tick at least one member.
 - The wheel is local to the browser tab: who is ticked and who is picked are neither stored nor shared with the other members, and reloading the page ticks everyone again.
 
 ---

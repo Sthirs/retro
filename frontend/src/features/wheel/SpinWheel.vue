@@ -6,8 +6,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { firstName } from '@/features/meetings/firstName';
-import { segmentColor } from '@/features/wheel/wheel';
+import { segmentColor, wheelLabels, type WheelLabel } from '@/features/wheel/wheel';
 
 const props = defineProps<{
   members: { id: string; name: string }[];
@@ -36,14 +35,17 @@ function point(angle: number, radius: number): { x: number; y: number } {
   return { x: CENTER + radius * Math.sin(rad), y: CENTER - radius * Math.cos(rad) };
 }
 
-function label(name: string): string {
-  const short = firstName(name);
-  return short.length > MAX_LABEL ? `${short.slice(0, MAX_LABEL - 1)}…` : short;
+/** At most `MAX_LABEL` characters: a long first name is cut, the initial is kept. */
+function label({ name, initial }: WheelLabel): string {
+  const suffix = initial ? ` ${initial}` : '';
+  const room = MAX_LABEL - suffix.length;
+  return (name.length > room ? `${name.slice(0, room - 1)}…` : name) + suffix;
 }
 
 const segments = computed(() => {
   const count = props.members.length;
   const span = 360 / count;
+  const labels = wheelLabels(props.members.map((m) => m.name));
   return props.members.map((member, index) => {
     const start = index * span;
     const middle = start + span / 2;
@@ -57,7 +59,7 @@ const segments = computed(() => {
           ? null
           : `M${CENTER} ${CENTER}L${from.x.toFixed(1)} ${from.y.toFixed(1)}A${RADIUS} ${RADIUS} 0 ${span > 180 ? 1 : 0} 1 ${to.x.toFixed(1)} ${to.y.toFixed(1)}Z`,
       color: `var(--avatar-${segmentColor(index, count)})`,
-      label: label(member.name),
+      label: label(labels[index]!),
       x: at.x.toFixed(1),
       y: at.y.toFixed(1),
       // Across the segment, upright when it is under the pointer.

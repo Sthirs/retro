@@ -3,7 +3,31 @@
  * `[i, i + 1) × 360 / count` degrees clockwise from the pointer at the top;
  * the wheel turns clockwise by its rotation.
  */
+import { firstName } from '@/features/meetings/firstName';
 import { AVATAR_COLORS } from '@/lib/avatar';
+
+/** A segment's label: a first name, and the surname initial ("B.") when it is needed. */
+export interface WheelLabel {
+  name: string;
+  initial: string;
+}
+
+/**
+ * The labels of the wheel's segments: each member's first name, plus the
+ * initial of their last name when another member shares the first name
+ * ("Marco B." and "Marco R."). A one-word name has no initial.
+ */
+export function wheelLabels(displayNames: string[]): WheelLabel[] {
+  const names = displayNames.map(firstName);
+  const seen = new Map<string, number>();
+  for (const name of names) seen.set(name, (seen.get(name) ?? 0) + 1);
+  return displayNames.map((displayName, i) => {
+    const name = names[i]!;
+    const words = displayName.trim().split(/\s+/);
+    const last = words.length > 1 ? [...words[words.length - 1]!][0] : undefined;
+    return { name, initial: seen.get(name)! > 1 && last ? `${last.toUpperCase()}.` : '' };
+  });
+}
 
 /** Full turns before the wheel stops. */
 export const TURNS = 5;

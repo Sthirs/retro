@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { indexAt, randomIndex, segmentColor, stopRotation, TURNS } from '@/features/wheel/wheel';
+import {
+  indexAt,
+  randomIndex,
+  segmentColor,
+  stopRotation,
+  TURNS,
+  wheelLabels,
+} from '@/features/wheel/wheel';
 
 describe('member wheel geometry', () => {
   it('stops every segment under the pointer, after at least the full turns', () => {
@@ -39,5 +46,23 @@ describe('member wheel geometry', () => {
       const colors = Array.from({ length: count }, (_, i) => segmentColor(i, count));
       colors.forEach((color, i) => expect(color).not.toBe(colors[(i + 1) % count]));
     }
+  });
+
+  it('labels segments with the first name, and the surname initial when it is shared', () => {
+    expect(wheelLabels(['Marco Bianchi', 'Sara Lombardi'])).toEqual([
+      { name: 'Marco', initial: '' },
+      { name: 'Sara', initial: '' },
+    ]);
+    expect(wheelLabels(['Marco Bianchi', 'Marco rossi', 'Sara Lombardi'])).toEqual([
+      { name: 'Marco', initial: 'B.' },
+      { name: 'Marco', initial: 'R.' },
+      { name: 'Sara', initial: '' },
+    ]);
+    // The last word gives the initial; a one-word name has none.
+    expect(wheelLabels(['Anna Maria De Luca', 'Anna', ' Anna  Ölund '])).toEqual([
+      { name: 'Anna', initial: 'L.' },
+      { name: 'Anna', initial: '' },
+      { name: 'Anna', initial: 'Ö.' },
+    ]);
   });
 });

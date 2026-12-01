@@ -172,6 +172,20 @@ describe('Wheel', () => {
     expect(result(wrapper).text()).toBe('');
   });
 
+  it('tells apart members who share a first name', async () => {
+    const ALBERTO = {
+      ...CAROL,
+      id: '0190a4e0-0000-7000-8000-000000000004',
+      displayName: 'Bob Verdi',
+    };
+    mockFetch(routes([member(BOB), member(ALICE, 'admin'), member(ALBERTO)]));
+    const { wrapper } = await open();
+    expect(wheelLabels(wrapper)).toEqual(['Alice', 'Bob B.', 'Bob V.']);
+    // With one Bob left on the wheel, his first name is enough.
+    await checkboxes(wrapper)[2]!.setValue(false);
+    expect(wheelLabels(wrapper)).toEqual(['Alice', 'Bob']);
+  });
+
   it('cannot spin with nobody on the wheel', async () => {
     mockFetch(routes());
     const { wrapper } = await open();

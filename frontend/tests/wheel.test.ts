@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { indexAt, randomIndex, segmentColor, stopRotation, TURNS } from '@/features/wheel/wheel';
+import {
+  indexAt,
+  randomIndex,
+  segmentColor,
+  stopRotation,
+  TURNS,
+  wheelLabels,
+} from '@/features/wheel/wheel';
 
 describe('member wheel geometry', () => {
   it('stops every segment under the pointer, after at least the full turns', () => {
@@ -18,12 +25,18 @@ describe('member wheel geometry', () => {
     }
   });
 
-  it('maps the random number onto every index evenly', () => {
+  it('maps the random integer onto every index evenly', () => {
     expect(randomIndex(4, () => 0)).toBe(0);
-    expect(randomIndex(4, () => 0.2499)).toBe(0);
-    expect(randomIndex(4, () => 0.25)).toBe(1);
-    expect(randomIndex(4, () => 0.9999)).toBe(3);
-    expect(randomIndex(1, () => 0.9999)).toBe(0);
+    expect(randomIndex(4, () => 5)).toBe(1);
+    expect(randomIndex(4, () => 2 ** 32 - 1)).toBe(3);
+    expect(randomIndex(1, () => 2 ** 32 - 1)).toBe(0);
+  });
+
+  it('redraws values that would favour the lowest indexes', () => {
+    // 2^32 = 3 × 1431655765 + 1: the single value 2^32 − 1 is left over.
+    const draws = [2 ** 32 - 1, 7];
+    expect(randomIndex(3, () => draws.shift()!)).toBe(1);
+    expect(draws).toEqual([]);
   });
 
   it('draws indexes in range from the cryptographic generator', () => {
@@ -39,5 +52,23 @@ describe('member wheel geometry', () => {
       const colors = Array.from({ length: count }, (_, i) => segmentColor(i, count));
       colors.forEach((color, i) => expect(color).not.toBe(colors[(i + 1) % count]));
     }
+  });
+
+  it('labels segments with the first name, and the surname initial when it is shared', () => {
+    expect(wheelLabels(['Marco Bianchi', 'Sara Lombardi'])).toEqual([
+      { name: 'Marco', initial: '' },
+      { name: 'Sara', initial: '' },
+    ]);
+    expect(wheelLabels(['Marco Bianchi', 'Marco rossi', 'Sara Lombardi'])).toEqual([
+      { name: 'Marco', initial: 'B.' },
+      { name: 'Marco', initial: 'R.' },
+      { name: 'Sara', initial: '' },
+    ]);
+    // The last word gives the initial; a one-word name has none.
+    expect(wheelLabels(['Anna Maria De Luca', 'Anna', ' Anna  Ölund '])).toEqual([
+      { name: 'Anna', initial: 'L.' },
+      { name: 'Anna', initial: '' },
+      { name: 'Anna', initial: 'Ö.' },
+    ]);
   });
 });

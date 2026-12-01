@@ -36,8 +36,8 @@ repos:
     hooks:
       - id: codespell
         # `te` is vue-i18n's "translation exists" helper; `afterall` is
-        # Playwright's `test.afterAll` hook.
-        args: ["--ignore-words-list=te,afterall"]
+        # Playwright's `test.afterAll` hook; `ines` is a seeded dev user's name.
+        args: ["--ignore-words-list=te,afterall,ines"]
         exclude: package-lock\.json$|Cargo\.lock$|frontend/openapi\.json$
 
   - repo: https://github.com/kjanat/actionlint

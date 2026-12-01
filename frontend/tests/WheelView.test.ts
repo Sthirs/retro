@@ -131,9 +131,9 @@ describe('Wheel', () => {
   it('picks the member the random draw selects', async () => {
     mockFetch(routes());
     const { wrapper } = await open();
-    // Every draw is 0.5: of three members, the second (Bob).
+    // Every draw is 4: of three members, 4 % 3 picks the second (Bob).
     vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
-      (array as unknown as Uint32Array)[0] = 2 ** 31;
+      (array as unknown as Uint32Array)[0] = 4;
       return array;
     });
     vi.useFakeTimers();

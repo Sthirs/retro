@@ -7,7 +7,7 @@
 import { computed, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { errorCode, TaskStatus, type PersonDto } from '@/api/client';
+import { errorCode, TaskStatus, type PersonDto, type TaskDto } from '@/api/client';
 import AppIcon from '@/components/AppIcon.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 import TaskStatusPill from '@/components/TaskStatusPill.vue';
@@ -28,7 +28,7 @@ const props = defineProps<{
   /** The board's team, which the task and its images belong to. */
   teamId: string;
 }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; created: [task: TaskDto] }>();
 const { t } = useI18n();
 const errorText = useErrorText();
 const store = useTasksStore();
@@ -42,18 +42,23 @@ const busy = ref(false);
 /** Images are still uploading: the text is not final yet. */
 const uploading = ref(false);
 const canAdd = computed(() => hasContent(content.value) && !busy.value && !uploading.value);
+const hasDraft = computed(() => hasContent(content.value));
+
+/** Once the task is being added it cannot be called back: no closing meanwhile. */
+function close(): void {
+  if (!busy.value) emit('close');
+}
 
 async function add(): Promise<void> {
   if (!canAdd.value) return;
   busy.value = true;
   error.value = null;
   try {
-    await store.create(props.teamId, content.value, status.value);
+    const task = await store.create(props.teamId, content.value, status.value);
+    emit('created', task);
     emit('close');
   } catch (e) {
     error.value = errorText(errorCode(e));
-    // The dialog shows it: keep the board's own alert quiet.
-    store.error = null;
   } finally {
     busy.value = false;
   }
@@ -61,7 +66,14 @@ async function add(): Promise<void> {
 </script>
 
 <template>
-  <AppDialog :open="open" :title="t('tasks.newTitle')" :width="560" @close="emit('close')">
+  <AppDialog
+    :open="open"
+    :title="t('tasks.newTitle')"
+    :width="560"
+    :closable="!busy"
+    :close-on-backdrop="!hasDraft"
+    @close="close"
+  >
     <div class="field">
       <!-- The editor carries the same name; this is its visible caption. -->
       <span class="field__label" aria-hidden="true">{{ t('tasks.newLabel') }}</span>
@@ -75,7 +87,7 @@ async function add(): Promise<void> {
         :label="t('tasks.newLabel')"
         :readonly="busy"
         @submit="add"
-        @cancel="emit('close')"
+        @cancel="close"
         @uploading="uploading = $event"
       />
       <span class="field__hint">{{ t('tasks.newHint') }}</span>
@@ -107,7 +119,9 @@ async function add(): Promise<void> {
     </p>
     <AppAlert v-if="error">{{ error }}</AppAlert>
     <template #footer>
-      <AppButton variant="ghost" @click="emit('close')">{{ t('common.cancel') }}</AppButton>
+      <AppButton variant="ghost" :disabled="busy" @click="close">{{
+        t('common.cancel')
+      }}</AppButton>
       <AppButton variant="primary" :disabled="!canAdd" @click="add">{{ t('tasks.add') }}</AppButton>
     </template>
   </AppDialog>

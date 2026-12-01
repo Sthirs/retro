@@ -2,15 +2,25 @@
 /**
  * Modal dialog on the native <dialog>: focus is trapped and Esc closes it.
  * Focus returns to the element that had it when the dialog opened.
+ * `closable: false` keeps it open (Esc, backdrop and the close button do
+ * nothing), e.g. while it saves; `closeOnBackdrop: false` ignores only a
+ * click outside it, e.g. while it holds a draft.
  */
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import AppIcon from '@/components/AppIcon.vue';
 
-const props = withDefaults(defineProps<{ open: boolean; title: string; width?: number }>(), {
-  width: 520,
-});
+const props = withDefaults(
+  defineProps<{
+    open: boolean;
+    title: string;
+    width?: number;
+    closable?: boolean;
+    closeOnBackdrop?: boolean;
+  }>(),
+  { width: 520, closable: true, closeOnBackdrop: true },
+);
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 
@@ -40,11 +50,11 @@ onBeforeUnmount(() => returnFocus?.focus());
 
 function onCancel(event: Event): void {
   event.preventDefault();
-  emit('close');
+  if (props.closable) emit('close');
 }
 
 function onBackdrop(event: MouseEvent): void {
-  if (event.target === dialog.value) emit('close');
+  if (event.target === dialog.value && props.closable && props.closeOnBackdrop) emit('close');
 }
 </script>
 
@@ -65,6 +75,7 @@ function onBackdrop(event: MouseEvent): void {
           type="button"
           class="dialog__close"
           :aria-label="t('common.close')"
+          :disabled="!closable"
           @click="emit('close')"
         >
           <AppIcon name="close" />
@@ -125,7 +136,11 @@ function onBackdrop(event: MouseEvent): void {
   color: var(--muted);
   cursor: pointer;
 }
-.dialog__close:hover {
+.dialog__close:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dialog__close:hover:not(:disabled) {
   background: var(--well);
   color: var(--text);
 }

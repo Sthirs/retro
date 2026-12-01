@@ -322,7 +322,8 @@ The summary has its own address inside the team pages (§15.2); opening an ended
 - Each team has one task board, with four columns: **Future**, **Stuck**, **Active**, **Done**.
 - Tasks are created during a meeting (Discuss phase, §9.5), or by any team member **directly on the board**:
   - **New task** in the board header, or the **+** of a column, opens the *New task* dialog: the task's rich text (with @mentions and images), and the column it goes to (the column whose **+** was used, otherwise **Active**);
-  - **Add task** (or Ctrl + Enter) adds it at the end of that column; a board task is not linked to any meeting or group.
+  - **Add task** (or Ctrl + Enter) adds it at the end of that column; a board task is not linked to any meeting or group. Once **Add task** is pressed, the dialog cannot be closed until the answer arrives; a click outside the dialog does not close it while it holds text;
+  - when the board's filter hides the new task, the board says so (the column it was added to) and offers to clear the filters.
 - Task card:
   - creation date (and source meeting, as a link, when it was written in one);
   - rich text (including images), which can contain **@mentions** of team members (rendered as chips; mentioned users can filter "my tasks"). Mentions do **not** trigger notifications;

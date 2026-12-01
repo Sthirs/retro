@@ -1005,5 +1005,47 @@ describe('Tasks board', () => {
       expect(cards.map((c) => c.attributes('data-id'))).toEqual(['s1', 'n1']);
       expect(column(wrapper, 'Stuck').get('[data-testid="count"]').text()).toBe('2');
     });
+
+    async function addUnder(query: string) {
+      const created = task('n1', 'done', 'b0');
+      mockFetch({ ...routes([]), [`POST ${TASKS_PATH}`]: { status: 201, body: created } });
+      const result = await renderAt(`/teams/${TEAM_ID}/tasks?${query}`);
+      mounted.push(result.wrapper);
+      await column(result.wrapper, 'Done')
+        .get('button[aria-label="Add task to Done"]')
+        .trigger('click');
+      await flushPromises();
+      result.wrapper.findComponent(RichTextEditor).vm.$emit('update:modelValue', '<p>n1</p>');
+      await flushPromises();
+      [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Add task')!.click();
+      await flushPromises();
+      expect(dialog()).toBeNull();
+      return result;
+    }
+    const notice = (wrapper: VueWrapper) => wrapper.get('.board [role="status"]');
+
+    it('says when the filter hides the new task, and offers to clear it', async () => {
+      const { wrapper, router } = await addUnder(`author=${BOB.id}`);
+
+      expect(notice(wrapper).text()).toContain('Task added to Done. The current filter hides it.');
+      await notice(wrapper)
+        .findAll('button')
+        .find((b) => b.text() === 'Clear filters')!
+        .trigger('click');
+      await flushPromises();
+
+      expect(router.currentRoute.value.query).toEqual({});
+      expect(notice(wrapper).text()).toBe('');
+    });
+
+    it('says nothing when the new task matches the filter', async () => {
+      const { wrapper } = await addUnder(`author=${ALICE.id}`);
+      expect(notice(wrapper).text()).toBe('');
+    });
+
+    it('a meeting filter always hides a board task', async () => {
+      const { wrapper } = await addUnder('meeting=m1');
+      expect(notice(wrapper).text()).toContain('The current filter hides it.');
+    });
   });
 });

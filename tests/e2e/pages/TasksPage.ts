@@ -12,6 +12,8 @@ export class TasksPage {
   readonly newTaskButton: Locator;
   readonly newTaskDialog: Locator;
   readonly deleteDialog: Locator;
+  /** Says when the filter hides a task just added. */
+  readonly addedHidden: Locator;
   /** Shown once the board has loaded and has no tasks. */
   readonly empty: Locator;
 
@@ -26,6 +28,9 @@ export class TasksPage {
     this.newTaskButton = page.getByRole('button', { name: 'New task', exact: true });
     this.newTaskDialog = page.getByRole('dialog', { name: 'New task' });
     this.deleteDialog = page.getByRole('dialog', { name: 'Delete this task?' });
+    this.addedHidden = page
+      .getByRole('status')
+      .filter({ hasText: 'The current filter hides it.' });
   }
 
   async goto(teamId: string): Promise<void> {

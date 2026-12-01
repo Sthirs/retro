@@ -82,6 +82,7 @@ export default {
     boardOnly: "Tasks added on the board aren't linked to a meeting.",
     add: 'Add task',
     addTo: 'Add task to {column}',
+    addedHidden: 'Task added to {column}. The current filter hides it.',
     actions: 'Task actions',
     edit: 'Edit',
     moveTo: 'Move to…',

@@ -235,29 +235,27 @@ export const useTasksStore = defineStore('tasks', () => {
   }
 
   /**
-   * Adds a task on the board, at the end of `status` (spec §10.1). Without a
-   * filter the server's copy joins the board at once; with one, the board is
-   * reloaded, as the new task may not match it.
+   * Adds a task on the board, at the end of `status` (spec §10.1), and returns
+   * it. Without a filter the server's copy joins the board at once; with one,
+   * the board is reloaded, as the new task may not match it. A refusal is
+   * thrown, not kept in `error`: the New task dialog shows it, and the board's
+   * own alert stays as it was.
    */
-  async function create(teamId: string, contentHtml: string, status: TaskStatus): Promise<void> {
-    try {
-      const res = await api.createBoardTask(teamId, { content: contentHtml, status });
-      if (res.status !== 201) throw apiError(res);
-      mutationRev++;
-      error.value = null;
-      // The board may have moved to another team meanwhile.
-      if (last?.teamId !== teamId) return;
-      if (Object.values(last.filter).some(Boolean)) {
-        refreshWanted = true;
-        flushRefresh();
-      } else if (!tasks.value.some((t) => t.id === res.data.id)) {
-        tasks.value = [...tasks.value, res.data];
-        flushRefresh();
-      }
-    } catch (e) {
-      error.value = errorCode(e);
-      throw e;
+  async function create(teamId: string, contentHtml: string, status: TaskStatus): Promise<TaskDto> {
+    const res = await api.createBoardTask(teamId, { content: contentHtml, status });
+    if (res.status !== 201) throw apiError(res);
+    mutationRev++;
+    const task = res.data;
+    // The board may have moved to another team meanwhile.
+    if (last?.teamId !== teamId) return task;
+    if (Object.values(last.filter).some(Boolean)) {
+      refreshWanted = true;
+      flushRefresh();
+    } else if (!tasks.value.some((t) => t.id === task.id)) {
+      tasks.value = [...tasks.value, task];
+      flushRefresh();
     }
+    return task;
   }
 
   /** Edits a task's content; the server's sanitised copy replaces ours. */

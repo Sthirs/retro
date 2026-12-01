@@ -410,7 +410,7 @@ describe('tasks store', () => {
     const store = useTasksStore();
     await store.load(TEAM_ID, {});
 
-    await store.create(TEAM_ID, '<p>new</p>', 'active');
+    await expect(store.create(TEAM_ID, '<p>new</p>', 'active')).resolves.toEqual(created);
 
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
       content: '<p>new</p>',
@@ -436,7 +436,7 @@ describe('tasks store', () => {
     expect(store.tasks).toEqual([]);
   });
 
-  it('create records and rethrows a refusal', async () => {
+  it('create throws a refusal and leaves the board alert alone', async () => {
     mockFetch({
       [`GET ${TASKS_PATH}`]: { status: 200, body: board() },
       [`POST ${TASKS_PATH}`]: problem(400, 'invalid_task_content'),
@@ -445,8 +445,22 @@ describe('tasks store', () => {
     await store.load(TEAM_ID, {});
 
     await expect(store.create(TEAM_ID, '<p></p>', 'done')).rejects.toBeTruthy();
-    expect(store.error).toBe('invalid_task_content');
+    expect(store.error).toBeNull();
     expect(store.tasks).toHaveLength(5);
+  });
+
+  it('create keeps an unrelated board error the user may not have read', async () => {
+    mockFetch({
+      [`GET ${TASKS_PATH}`]: { status: 200, body: board() },
+      [`POST ${TASKS_PATH}`]: { status: 201, body: task('n1', 'done', 'a9') },
+    });
+    const store = useTasksStore();
+    await store.load(TEAM_ID, {});
+    store.error = 'stale_position';
+
+    await store.create(TEAM_ID, '<p>new</p>', 'done');
+
+    expect(store.error).toBe('stale_position');
   });
 
   it('records the error code when loading fails', async () => {

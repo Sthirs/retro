@@ -22,7 +22,7 @@ import NewTaskDialog from '@/features/tasks/NewTaskDialog.vue';
 import TaskColumn from '@/features/tasks/TaskColumn.vue';
 import TaskFilters from '@/features/tasks/TaskFilters.vue';
 import { useSessionStore } from '@/stores/session';
-import { useTasksStore, type TaskFilter } from '@/stores/tasks';
+import { splitIds, useTasksStore, type TaskFilter } from '@/stores/tasks';
 import { useChannel } from '@/composables/useChannel';
 import { useErrorText } from '@/composables/useErrorText';
 
@@ -78,6 +78,19 @@ watch(
 );
 
 const filterActive = computed(() => Object.values(filter.value).some(Boolean));
+/** Whether `task` shows on the board under `f` (spec §10.1: filters combine with AND). */
+function matchesFilter(task: TaskDto, f: TaskFilter): boolean {
+  if (f.meeting && task.meetingId !== f.meeting) return false;
+  if (f.author && task.author.id !== f.author) return false;
+  const mentioned = splitIds(f.mentioned);
+  if (mentioned.length && !task.mentions.some((p) => mentioned.includes(p.id))) return false;
+  return true;
+}
+/** The column a task was just added to while the filter hides it; null otherwise. */
+const hiddenAddedTo = ref<TaskStatus | null>(null);
+function onCreated(task: TaskDto): void {
+  hiddenAddedTo.value = matchesFilter(task, filter.value) ? null : task.status;
+}
 const isEmpty = computed(
   () => loaded.value && !store.error && store.tasks.length === 0 && !filterActive.value,
 );
@@ -176,6 +189,7 @@ useChannel(
 watch(teamId, () => {
   // A draft or a pending edit belongs to the previous team: close its dialog.
   creatingStatus.value = null;
+  hiddenAddedTo.value = null;
   editingId.value = null;
   deletingId.value = null;
   loaded.value = false;
@@ -189,7 +203,10 @@ watch(teamId, () => {
 // Reload only when a filter value changes: `filter` is a new object on every query change.
 watch(
   () => JSON.stringify(filter.value),
-  () => void load(),
+  () => {
+    hiddenAddedTo.value = null;
+    void load();
+  },
 );
 </script>
 
@@ -206,6 +223,14 @@ watch(
     </div>
 
     <AppAlert v-if="errorText">{{ errorText }}</AppAlert>
+    <div role="status" class="notice-slot">
+      <p v-if="hiddenAddedTo" class="notice">
+        <span>{{ t('tasks.addedHidden', { column: t(`tasks.columns.${hiddenAddedTo}`) }) }}</span>
+        <AppButton variant="ghost" size="touch" @click="setFilter({})">{{
+          t('tasks.filters.clear')
+        }}</AppButton>
+      </p>
+    </div>
 
     <TaskFilters
       :filter="filter"
@@ -244,6 +269,7 @@ watch(
       :status="creatingStatus"
       :members="people"
       :team-id="teamId"
+      @created="onCreated"
       @close="creatingStatus = null"
     />
     <EditTaskDialog
@@ -300,6 +326,23 @@ watch(
   font-size: 14px;
   line-height: 1.5;
   color: var(--muted);
+}
+.notice-slot:empty {
+  display: none;
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 14px;
 }
 .board__scroll {
   /* Narrow screens scroll the columns here, never the page. */

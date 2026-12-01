@@ -352,6 +352,35 @@ test.describe("tasks board", () => {
     await finn.context().close();
   });
 
+  test("new task: a stray click keeps the draft, and a task the filter hides is announced", async ({
+    page,
+  }) => {
+    const tasks = new TasksPage(page);
+    await tasks.goto(teamId);
+    // My tasks: only tasks that mention erin, which the new one will not.
+    await tasks.filterMine();
+    await expect(page).toHaveURL(/mentioned=/);
+
+    await tasks.addTo("Future").click();
+    await tasks.newTaskEditor.click();
+    await page.keyboard.type("Rotate the API keys");
+    // A click outside the dialog does not throw the draft away.
+    await page.mouse.click(5, 5);
+    await expect(tasks.newTaskDialog).toBeVisible();
+    await expect(tasks.newTaskEditor).toContainText("Rotate the API keys");
+
+    await tasks.addNewTask();
+    await expect(tasks.addedHidden).toContainText(
+      "Task added to Future. The current filter hides it.",
+    );
+    await expect(tasks.card("Rotate the API keys")).toHaveCount(0);
+
+    await tasks.addedHidden.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page).not.toHaveURL(/mentioned=/);
+    await expect(tasks.addedHidden).toHaveCount(0);
+    await expect(tasks.cards("Future")).toContainText("Rotate the API keys");
+  });
+
   test("images: a GIF added to a task is shown, as WebP, to the whole team", async ({
     page,
     browser,

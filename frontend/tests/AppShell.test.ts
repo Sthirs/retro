@@ -142,6 +142,7 @@ describe('app shell', () => {
     expect(hrefs).toEqual([
       `/teams/${OTHER_TEAM_ID}/meetings`,
       `/teams/${OTHER_TEAM_ID}/tasks`,
+      `/teams/${OTHER_TEAM_ID}/wheel`,
       `/teams/${OTHER_TEAM_ID}/settings`,
     ]);
     await wrapper.find('[data-testid="team-selector"]').trigger('click');

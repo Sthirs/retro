@@ -79,6 +79,7 @@ function isCurrent(name: string): boolean {
 const entries: { name: string; label: string; icon: IconName }[] = [
   { name: 'team-meetings', label: 'nav.meetings', icon: 'calendar' },
   { name: 'team-tasks', label: 'nav.tasks', icon: 'tasks' },
+  { name: 'team-wheel', label: 'nav.wheel', icon: 'wheel' },
   { name: 'team-settings', label: 'nav.settings', icon: 'settings' },
 ];
 </script>

@@ -8,7 +8,8 @@
  * to the account spec, erin and finn to the tasks spec, gina and hugo to the
  * teams spec, ivan, jade and kai to the meetings spec, lena, milo and nora to
  * the reflect spec, omar and pia to the group spec, quinn, rosa, sami and tess
- * to the vote spec, uma, vera, walt and xena to the discuss spec. giulia, marco,
+ * to the vote spec, uma, vera, walt and xena to the discuss spec, yara, zeno,
+ * abel, bea and noah to the summary spec, ada, ines and dino to the wheel spec. giulia, marco,
  * sara, aisha and leo belong to the README screenshot generator
  * (scripts/screenshots/). See
  * backend/src/seed.rs and deploy/helm/retro/templates/dev-dex.yaml.
@@ -46,6 +47,9 @@ export const USERS = {
   abel: { username: 'abel', email: 'abel@retro.local', name: 'Abel Marchetti' },
   bea: { username: 'bea', email: 'bea@retro.local', name: 'Bea Leone' },
   noah: { username: 'noah', email: 'noah@retro.local', name: 'Noah Gentile' },
+  ada: { username: 'ada', email: 'ada@retro.local', name: 'Ada Fabbri' },
+  ines: { username: 'ines', email: 'ines@retro.local', name: 'Ines Riva' },
+  dino: { username: 'dino', email: 'dino@retro.local', name: 'Dino Sala' },
   giulia: { username: 'giulia', email: 'giulia@retro.local', name: 'Giulia Romano' },
   marco: { username: 'marco', email: 'marco@retro.local', name: 'Marco Bassi' },
   sara: { username: 'sara', email: 'sara@retro.local', name: 'Sara Lombardi' },

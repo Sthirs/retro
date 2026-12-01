@@ -86,6 +86,12 @@ export function buildRouter(history: RouterHistory = createWebHistory()): Router
             meta: { section: 'team-tasks' },
           },
           {
+            path: 'wheel',
+            name: 'team-wheel',
+            component: () => import('@/features/wheel/WheelView.vue'),
+            meta: { section: 'team-wheel' },
+          },
+          {
             path: 'settings',
             name: 'team-settings',
             component: () => import('@/features/teams/TeamSettingsView.vue'),

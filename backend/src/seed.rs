@@ -184,6 +184,23 @@ pub const DEV_USERS: &[DevUser] = &[
         email: "noah@retro.local",
         display_name: "Noah Gentile",
     },
+    // Also password only. The end-to-end wheel spec owns these three: ada owns
+    // the team, ines and dino are its members.
+    DevUser {
+        username: "ada",
+        email: "ada@retro.local",
+        display_name: "Ada Fabbri",
+    },
+    DevUser {
+        username: "ines",
+        email: "ines@retro.local",
+        display_name: "Ines Riva",
+    },
+    DevUser {
+        username: "dino",
+        email: "dino@retro.local",
+        display_name: "Dino Sala",
+    },
     // Also password only. The README screenshot generator
     // (scripts/screenshots/) owns these five: giulia facilitates, the others
     // take part.

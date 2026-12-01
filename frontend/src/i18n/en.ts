@@ -68,6 +68,17 @@ export default {
     no_timer: 'There is no timer running.',
     unknown: 'Something went wrong. Try again.',
   },
+  wheel: {
+    title: 'Wheel',
+    subtitle: 'Pick a team member at random. Untick the members who are absent.',
+    members: 'Members',
+    membersLabel: 'Members on the wheel',
+    count: '{count} of {total} on the wheel',
+    spin: 'Spin',
+    spinning: 'Spinning…',
+    picked: '{name} is picked',
+    empty: 'Tick at least one member to spin the wheel.',
+  },
   tasks: {
     title: 'Tasks',
     subtitle:
@@ -241,6 +252,7 @@ export default {
     label: 'Team',
     meetings: 'Meetings',
     tasks: 'Tasks',
+    wheel: 'Wheel',
     settings: 'Team settings',
   },
   createTeam: {

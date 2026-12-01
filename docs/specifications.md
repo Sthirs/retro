@@ -181,7 +181,17 @@ Authentication is performed by the **backend**, which issues Retro's own session
 | **Add meeting** (button) | Asks for confirmation first ("Start a new meeting?"), then starts a new retrospective for the selected team and navigates into it. The creator becomes its facilitator. |
 | **Meetings** | Lists the team's **active** meetings. Each entry shows creation time, facilitator, current phase and participants, with a **Join** button. Below it, a list of **ended** meetings opens each one's summary (§8.3); team admins can delete an ended meeting from it (§8.4). |
 | **Tasks** | The team's task board (see §10). |
+| **Wheel** | Picks a team member at random (see §7.3). |
 | **Team settings** | Team management (see §5.2). |
+
+### 7.3 Wheel
+
+- The **Wheel** page picks one member of the team at random, for example who facilitates the next meeting or who speaks first.
+- It lists every member of the team (avatar and name, sorted by name), each with a checkbox. **All members are ticked** when the page opens. Unticking a member, for example because they are absent, takes them off the wheel; ticking them again puts them back. The page shows how many members are on the wheel.
+- The wheel shows one segment per ticked member, labelled with their first name, and a fixed pointer at the top.
+- **Spin** draws the member first, uniformly among the ticked members, with the browser's cryptographic random generator. The wheel then turns for a few seconds and stops with the pointer on that member, who is announced by name and avatar. With reduced motion (`prefers-reduced-motion`) the wheel stops at once.
+- While the wheel turns, **Spin** and the checkboxes are disabled. Changing who is ticked clears the last pick. With nobody ticked the wheel is hidden and **Spin** is disabled.
+- The wheel is local to the browser tab: who is ticked and who is picked are neither stored nor shared with the other members, and reloading the page ticks everyone again.
 
 ---
 
@@ -444,6 +454,7 @@ Constraints and mitigations:
 | Vote, react, create tasks | ✗ | ✓ | ✓ | ✓ |
 | Move tasks on board | ✗ | ✓ | ✓ | ✓ |
 | Edit/delete task | ✗ | ✓ | ✓ | ✓ |
+| Spin the wheel | ✗ | ✓ | ✓ | — |
 
 \* Team admins cannot perform facilitator actions directly. They first **take over the facilitator role**, which they can do at any time, and then act as the facilitator.
 
@@ -689,6 +700,7 @@ The group endpoints are open to participants during Group (409 `wrong_phase`, `m
 /teams/:teamId/meetings/:id     → meeting room (phase-driven view); redirects to the summary once ended
 /teams/:teamId/meetings/:id/summary → summary of an ended meeting; redirects to the room while active
 /teams/:teamId/tasks            → task board
+/teams/:teamId/wheel            → pick a member at random
 /teams/:teamId/settings         → team settings
 /account                        → your account
 /                               → redirect to the last used team, or onboarding

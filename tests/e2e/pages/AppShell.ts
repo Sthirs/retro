@@ -35,7 +35,7 @@ export class AppShell {
     await expect(this.teamSelector).toContainText(name);
   }
 
-  async openSection(name: 'Meetings' | 'Tasks' | 'Team settings'): Promise<void> {
+  async openSection(name: 'Meetings' | 'Tasks' | 'Wheel' | 'Team settings'): Promise<void> {
     await this.page.getByRole('navigation', { name: 'Team' }).getByRole('link', { name }).click();
   }
 }

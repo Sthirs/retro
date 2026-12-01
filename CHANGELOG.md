@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.0](https://github.com/Sthirs/retro/compare/v1.0.4...v1.1.0) (2026-12-01)
+
+
+### Features
+
+* add a wheel that picks a team member at random ([#46](https://github.com/Sthirs/retro/issues/46)) ([cb695f9](https://github.com/Sthirs/retro/commit/cb695f90ff347561632513280dc9835b81321839))
+* **meetings:** delete ended meetings and confirm meeting start  ([#42](https://github.com/Sthirs/retro/issues/42)) ([9311572](https://github.com/Sthirs/retro/commit/93115721bdbdbac4569ed6bb3f10dcd3b21ad0b9)), closes [#41](https://github.com/Sthirs/retro/issues/41)
+* **tasks:** create tasks directly on the board ([#44](https://github.com/Sthirs/retro/issues/44)) ([5d05af8](https://github.com/Sthirs/retro/commit/5d05af8eaafec46f05fa4a9ff2ba90ef78536b29))
+* **wheel:** match the wheel screens to the design ([#47](https://github.com/Sthirs/retro/issues/47)) ([22a4552](https://github.com/Sthirs/retro/commit/22a45525f9935f7f3efe3d0873c960aad6be2d55))
+
 ## [1.0.4](https://github.com/Sthirs/retro/compare/v1.0.3...v1.0.4) (2026-11-30)
 
 

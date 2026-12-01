@@ -15,7 +15,7 @@ import AppAlert from '@/components/ui/AppAlert.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import { useErrorText } from '@/composables/useErrorText';
 import SpinWheel from '@/features/wheel/SpinWheel.vue';
-import { randomIndex, secureRandom, stopRotation } from '@/features/wheel/wheel';
+import { randomIndex, stopRotation } from '@/features/wheel/wheel';
 import { useSessionStore } from '@/stores/session';
 
 const SPIN_MS = 3200;
@@ -83,7 +83,8 @@ function spin(): void {
     rotation.value,
     index,
     candidates.length,
-    0.15 + secureRandom() * 0.7,
+    // Where the pointer lands inside the picked segment: cosmetic only.
+    0.15 + Math.random() * 0.7,
   );
   pickedId.value = null;
   spinning.value = true;

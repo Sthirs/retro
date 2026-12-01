@@ -32,14 +32,21 @@ export function wheelLabels(displayNames: string[]): WheelLabel[] {
 /** Full turns before the wheel stops. */
 export const TURNS = 5;
 
-/** A uniform random number in [0, 1), from the browser's cryptographic generator. */
-export function secureRandom(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
+/** A uniform random 32-bit unsigned integer, from the browser's cryptographic generator. */
+export function secureUint32(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0]!;
 }
 
-/** A uniform random index in [0, count). */
-export function randomIndex(count: number, random: () => number = secureRandom): number {
-  return Math.min(count - 1, Math.floor(random() * count));
+/**
+ * A uniform random index in [0, count). Values from the top, incomplete run of
+ * `count` are redrawn, so the modulo favours no index.
+ */
+export function randomIndex(count: number, randomUint32: () => number = secureUint32): number {
+  const limit = 2 ** 32 - (2 ** 32 % count);
+  for (;;) {
+    const value = randomUint32();
+    if (value < limit) return value % count;
+  }
 }
 
 /**
@@ -48,7 +55,9 @@ export function randomIndex(count: number, random: () => number = secureRandom):
  * inside the segment (0.5: its middle).
  */
 export function stopRotation(from: number, index: number, count: number, offset = 0.5): number {
+  // codeql[js/biased-cryptographic-random] Geometry, not sampling: `index` is already uniform.
   const target = -((index + offset) * 360) / count;
+  // codeql[js/biased-cryptographic-random] Normalises an angle; no randomness is drawn here.
   const delta = (((target - from) % 360) + 360) % 360;
   return from + TURNS * 360 + delta;
 }

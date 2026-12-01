@@ -25,12 +25,18 @@ describe('member wheel geometry', () => {
     }
   });
 
-  it('maps the random number onto every index evenly', () => {
+  it('maps the random integer onto every index evenly', () => {
     expect(randomIndex(4, () => 0)).toBe(0);
-    expect(randomIndex(4, () => 0.2499)).toBe(0);
-    expect(randomIndex(4, () => 0.25)).toBe(1);
-    expect(randomIndex(4, () => 0.9999)).toBe(3);
-    expect(randomIndex(1, () => 0.9999)).toBe(0);
+    expect(randomIndex(4, () => 5)).toBe(1);
+    expect(randomIndex(4, () => 2 ** 32 - 1)).toBe(3);
+    expect(randomIndex(1, () => 2 ** 32 - 1)).toBe(0);
+  });
+
+  it('redraws values that would favour the lowest indexes', () => {
+    // 2^32 = 3 × 1431655765 + 1: the single value 2^32 − 1 is left over.
+    const draws = [2 ** 32 - 1, 7];
+    expect(randomIndex(3, () => draws.shift()!)).toBe(1);
+    expect(draws).toEqual([]);
   });
 
   it('draws indexes in range from the cryptographic generator', () => {

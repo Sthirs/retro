@@ -329,6 +329,30 @@ describe('tasks store', () => {
       expect(pending[2]!.path).toBe(TASKS_PATH);
     });
 
+    it('a load overtaken by a create asks again instead of dropping the new task', async () => {
+      const store = useTasksStore();
+      const pending = manualFetch();
+      const loading = store.load(TEAM_ID, {});
+      await flushPromises();
+      const creating = store.create(TEAM_ID, '<p>new</p>', 'active');
+      await flushPromises();
+      const created = task('n1', 'active', 'a9');
+      pending[1]!.answer(json(201, created));
+      await creating;
+      // The load's answer predates the create: it must not replace the board.
+      pending[0]!.answer(json(200, board()));
+      await flushPromises();
+      expect(store.loading).toBe(true);
+      expect(ids(store.columns.active)).toEqual(['n1']);
+      expect(pending).toHaveLength(3);
+      expect(pending[2]!.method).toBe('GET');
+      expect(pending[2]!.path).toBe(TASKS_PATH);
+      pending[2]!.answer(json(200, [...board(), created]));
+      await loading;
+      expect(store.loading).toBe(false);
+      expect(ids(store.columns.active)).toEqual(['a1', 'a2', 'a3', 'n1']);
+    });
+
     it('waits for a load in progress instead of overtaking it', async () => {
       const store = useTasksStore();
       const pending = manualFetch();
@@ -375,6 +399,68 @@ describe('tasks store', () => {
 
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ content: '<p>edited</p>' });
     expect(store.tasks.find((t) => t.id === 'a2')?.contentHtml).toBe('<p>edited</p>');
+  });
+
+  it('create adds the server copy at the end of its column', async () => {
+    const created = task('n1', 'active', 'a9', { contentHtml: '<p>new</p>' });
+    const { calls } = mockFetch({
+      [`GET ${TASKS_PATH}`]: { status: 200, body: board() },
+      [`POST ${TASKS_PATH}`]: { status: 201, body: created },
+    });
+    const store = useTasksStore();
+    await store.load(TEAM_ID, {});
+
+    await expect(store.create(TEAM_ID, '<p>new</p>', 'active')).resolves.toEqual(created);
+
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      content: '<p>new</p>',
+      status: 'active',
+    });
+    expect(ids(store.columns.active)).toEqual(['a1', 'a2', 'a3', 'n1']);
+    expect(calls.filter((c) => c.method === 'GET')).toHaveLength(1);
+  });
+
+  it('create reloads a filtered board, which the new task may not match', async () => {
+    const { calls } = mockFetch({
+      [`GET ${TASKS_PATH}`]: { status: 200, body: [] },
+      [`POST ${TASKS_PATH}`]: { status: 201, body: task('n1', 'future', 'a0') },
+    });
+    const store = useTasksStore();
+    await store.load(TEAM_ID, { author: 'u9' });
+
+    await store.create(TEAM_ID, '<p>new</p>', 'future');
+    await flushPromises();
+
+    const gets = calls.filter((c) => c.method === 'GET').map((c) => c.path);
+    expect(gets).toEqual([`${TASKS_PATH}?author=u9`, `${TASKS_PATH}?author=u9`]);
+    expect(store.tasks).toEqual([]);
+  });
+
+  it('create throws a refusal and leaves the board alert alone', async () => {
+    mockFetch({
+      [`GET ${TASKS_PATH}`]: { status: 200, body: board() },
+      [`POST ${TASKS_PATH}`]: problem(400, 'invalid_task_content'),
+    });
+    const store = useTasksStore();
+    await store.load(TEAM_ID, {});
+
+    await expect(store.create(TEAM_ID, '<p></p>', 'done')).rejects.toBeTruthy();
+    expect(store.error).toBeNull();
+    expect(store.tasks).toHaveLength(5);
+  });
+
+  it('create keeps an unrelated board error the user may not have read', async () => {
+    mockFetch({
+      [`GET ${TASKS_PATH}`]: { status: 200, body: board() },
+      [`POST ${TASKS_PATH}`]: { status: 201, body: task('n1', 'done', 'a9') },
+    });
+    const store = useTasksStore();
+    await store.load(TEAM_ID, {});
+    store.error = 'stale_position';
+
+    await store.create(TEAM_ID, '<p>new</p>', 'done');
+
+    expect(store.error).toBe('stale_position');
   });
 
   it('records the error code when loading fails', async () => {

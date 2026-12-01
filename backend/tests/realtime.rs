@@ -2125,3 +2125,29 @@ async fn tasks_are_written_by_participants_on_the_current_group_or_a_task_of_the
         .json();
     assert_eq!(state["taskWriters"], json!([]));
 }
+
+#[tokio::test]
+async fn a_task_added_on_the_board_reaches_the_team_channel() {
+    let app = TestApp::new().await;
+    let addr = app.spawn_server().await;
+    let alice = app.token_for("alice").await;
+    let team = create_team(&app, &alice, "Platform").await;
+    let mut socket = connect(&addr, &ticket(&app, &alice).await).await;
+    subscribe(&mut socket, &format!("team:{team}")).await;
+    let tab = Uuid::now_v7().to_string();
+
+    let res = app
+        .call_with(
+            "POST",
+            &format!("/api/v1/teams/{team}/tasks"),
+            &alice,
+            Some(json!({ "status": "future", "content": "<p>On the board</p>" })),
+            &[("X-Client-Id", tab.as_str())],
+        )
+        .await;
+    assert_eq!(res.status, 201, "{}", res.text());
+    let created = next_of(&mut socket, "task.created").await;
+    assert_eq!(created["payload"]["taskId"], res.json()["id"]);
+    assert_eq!(created["payload"]["status"], "future");
+    assert_eq!(created["payload"]["clientId"], tab);
+}

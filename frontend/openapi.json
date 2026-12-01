@@ -4274,6 +4274,82 @@
             "bearer": []
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Adds a task directly on the board, at the end of a column, linked to no\nmeeting. Any team member may.",
+        "operationId": "create_board_task",
+        "parameters": [
+          {
+            "name": "team_id",
+            "in": "path",
+            "description": "Team id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBoardTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_task_content` (blank or invalid content), `attachment_not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`team_not_found`: no such team or not a member",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/users/{user_id}/picture": {
@@ -4497,6 +4573,24 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "CreateBoardTaskRequest": {
+        "type": "object",
+        "description": "A task added directly on the board.",
+        "required": [
+          "content",
+          "status"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Rich text (HTML), sanitized on the server; `@` mentions of team members."
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus",
+            "description": "The column the task is added to, at its end."
           }
         }
       },

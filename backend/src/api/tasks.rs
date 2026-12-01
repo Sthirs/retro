@@ -115,6 +115,51 @@ pub async fn list_tasks(
     Ok(Json(tasks.into_iter().map(Into::into).collect()))
 }
 
+/// A task added directly on the board.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateBoardTaskRequest {
+    /// Rich text (HTML), sanitized on the server; `@` mentions of team members.
+    pub content: String,
+    /// The column the task is added to, at its end.
+    pub status: TaskStatus,
+}
+
+/// Adds a task directly on the board, at the end of a column, linked to no
+/// meeting. Any team member may.
+#[utoipa::path(
+    post,
+    path = "/api/v1/teams/{team_id}/tasks",
+    tag = "tasks",
+    security(("bearer" = [])),
+    params(("team_id" = Uuid, Path, description = "Team id")),
+    request_body = CreateBoardTaskRequest,
+    responses(
+        (status = 201, body = TaskDto, description = "The new task"),
+        (status = 400, body = Problem, content_type = "application/problem+json", description = "`invalid_task_content` (blank or invalid content), `attachment_not_found`"),
+        (status = 401, body = Problem, content_type = "application/problem+json", description = "Not signed in"),
+        (status = 404, body = Problem, content_type = "application/problem+json", description = "`team_not_found`: no such team or not a member"),
+    )
+)]
+pub async fn create_board_task(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    ClientId(client): ClientId,
+    Path(team_id): Path<Uuid>,
+    Json(body): Json<CreateBoardTaskRequest>,
+) -> AppResult<(StatusCode, Json<TaskDto>)> {
+    let task = tasks::create(
+        &state.db,
+        team_id,
+        user.id,
+        body.status,
+        &body.content,
+        client,
+    )
+    .await?;
+    Ok((StatusCode::CREATED, Json(task.into())))
+}
+
 /// Where to put a task.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]

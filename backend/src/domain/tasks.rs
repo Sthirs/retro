@@ -150,6 +150,28 @@ pub async fn insert(
     insert_from(db, team_id, author_id, status, raw_content, None, None).await
 }
 
+/// A member adds a task directly on the board (spec §10.1): at the end of the
+/// `status` column, linked to no meeting. Non-members get `team_not_found`.
+/// `client` is the tab that asked (see [`publish`]).
+pub async fn create(
+    db: &(impl TransactionTrait + ConnectionTrait),
+    team_id: Uuid,
+    actor: Uuid,
+    status: TaskStatus,
+    raw_content: &str,
+    client: Option<Uuid>,
+) -> Result<TaskView, AppError> {
+    let content = rich_text::sanitize(raw_content)?;
+    let txn = db.begin().await?;
+    // Membership is checked under the team lock, which removing a member takes
+    // too: a member removed meanwhile cannot add a task.
+    lock_team(&txn, team_id).await?;
+    teams::require_member(&txn, team_id, actor).await?;
+    let task = insert_locked(&txn, team_id, actor, status, content, None, client).await?;
+    txn.commit().await?;
+    view(db, task).await
+}
+
 /// Where a task was written: a meeting, for one of its groups (spec §9.5).
 #[derive(Debug, Clone, Copy)]
 pub struct Origin {
@@ -170,25 +192,44 @@ pub async fn insert_from(
 ) -> Result<task::Model, AppError> {
     let content = rich_text::sanitize(raw_content)?;
     let txn = db.begin().await?;
+    lock_team(&txn, team_id).await?;
+    let task = insert_locked(&txn, team_id, author_id, status, content, origin, client).await?;
+    txn.commit().await?;
+    Ok(task)
+}
 
-    // Serialises inserts into the same team, so two tasks never pick the same
-    // end-of-column key.
+/// Locks the team row until the transaction ends. It serialises inserts into
+/// the same team, so two tasks never pick the same end-of-column key.
+async fn lock_team(txn: &impl ConnectionTrait, team_id: Uuid) -> Result<(), AppError> {
     team::Entity::find_by_id(team_id)
         .lock_exclusive()
-        .one(&txn)
+        .one(txn)
         .await?
         .ok_or(AppError::NotFound("team_not_found"))?;
+    Ok(())
+}
 
+/// The body of [`insert_from`], inside `txn`, with the team row locked
+/// already ([`lock_team`]). The caller commits.
+async fn insert_locked(
+    txn: &impl ConnectionTrait,
+    team_id: Uuid,
+    author_id: Uuid,
+    status: TaskStatus,
+    content: rich_text::Sanitized,
+    origin: Option<Origin>,
+    client: Option<Uuid>,
+) -> Result<task::Model, AppError> {
     let last = task::Entity::find()
         .filter(task::Column::TeamId.eq(team_id))
         .filter(task::Column::Status.eq(status))
         .order_by_desc(task::Column::Position)
-        .one(&txn)
+        .one(txn)
         .await?
         .map(|t| t.position);
     let position = key_between(last.as_deref(), None)
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("cannot order after the last task")))?;
-    let html = attachments::resolve(&txn, team_id, author_id, None, &content).await?;
+    let html = attachments::resolve(txn, team_id, author_id, None, &content).await?;
 
     let now = OffsetDateTime::now_utc();
     let task = task::ActiveModel {
@@ -204,14 +245,12 @@ pub async fn insert_from(
         updated_at: Set(now),
         edited_at: Set(None),
     }
-    .insert(&txn)
+    .insert(txn)
     .await?;
 
-    insert_mentions(&txn, team_id, task.id, content.mention_ids).await?;
-    attachments::set_references(&txn, Owner::Task(task.id), &content.attachment_ids).await?;
-    publish(&txn, &task, "task.created", client).await?;
-
-    txn.commit().await?;
+    insert_mentions(txn, team_id, task.id, content.mention_ids).await?;
+    attachments::set_references(txn, Owner::Task(task.id), &content.attachment_ids).await?;
+    publish(txn, &task, "task.created", client).await?;
     Ok(task)
 }
 

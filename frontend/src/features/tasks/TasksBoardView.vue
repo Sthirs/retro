@@ -15,12 +15,14 @@ import {
 import { isOwnEvent } from '@/api/clientId';
 import AppIcon from '@/components/AppIcon.vue';
 import AppAlert from '@/components/ui/AppAlert.vue';
+import AppButton from '@/components/ui/AppButton.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import EditTaskDialog from '@/features/tasks/EditTaskDialog.vue';
+import NewTaskDialog from '@/features/tasks/NewTaskDialog.vue';
 import TaskColumn from '@/features/tasks/TaskColumn.vue';
 import TaskFilters from '@/features/tasks/TaskFilters.vue';
 import { useSessionStore } from '@/stores/session';
-import { useTasksStore, type TaskFilter } from '@/stores/tasks';
+import { splitIds, useTasksStore, type TaskFilter } from '@/stores/tasks';
 import { useChannel } from '@/composables/useChannel';
 import { useErrorText } from '@/composables/useErrorText';
 
@@ -76,6 +78,19 @@ watch(
 );
 
 const filterActive = computed(() => Object.values(filter.value).some(Boolean));
+/** Whether `task` shows on the board under `f` (spec §10.1: filters combine with AND). */
+function matchesFilter(task: TaskDto, f: TaskFilter): boolean {
+  if (f.meeting && task.meetingId !== f.meeting) return false;
+  if (f.author && task.author.id !== f.author) return false;
+  const mentioned = splitIds(f.mentioned);
+  if (mentioned.length && !task.mentions.some((p) => mentioned.includes(p.id))) return false;
+  return true;
+}
+/** The column a task was just added to while the filter hides it; null otherwise. */
+const hiddenAddedTo = ref<TaskStatus | null>(null);
+function onCreated(task: TaskDto): void {
+  hiddenAddedTo.value = matchesFilter(task, filter.value) ? null : task.status;
+}
 const isEmpty = computed(
   () => loaded.value && !store.error && store.tasks.length === 0 && !filterActive.value,
 );
@@ -105,6 +120,8 @@ async function loadMembers(): Promise<void> {
 
 // The Edit and Delete dialogs are rendered once, here, not inside the cards:
 // a card is draggable, and its dialog controls must not start a drag.
+/** The column the New task dialog opens on; null while it is closed. */
+const creatingStatus = ref<TaskStatus | null>(null);
 const editingId = ref<string | null>(null);
 const deletingId = ref<string | null>(null);
 const deleteBusy = ref(false);
@@ -170,6 +187,11 @@ useChannel(
 
 // Switching team keeps this view alive: show the new team's board.
 watch(teamId, () => {
+  // A draft or a pending edit belongs to the previous team: close its dialog.
+  creatingStatus.value = null;
+  hiddenAddedTo.value = null;
+  editingId.value = null;
+  deletingId.value = null;
   loaded.value = false;
   meetingIds.value = [];
   members.value = [];
@@ -181,18 +203,34 @@ watch(teamId, () => {
 // Reload only when a filter value changes: `filter` is a new object on every query change.
 watch(
   () => JSON.stringify(filter.value),
-  () => void load(),
+  () => {
+    hiddenAddedTo.value = null;
+    void load();
+  },
 );
 </script>
 
 <template>
   <div class="board">
     <div class="board__header">
-      <h1 class="board__title">{{ t('tasks.title') }}</h1>
-      <p class="board__subtitle">{{ t('tasks.subtitle') }}</p>
+      <div class="board__heading">
+        <h1 class="board__title">{{ t('tasks.title') }}</h1>
+        <p class="board__subtitle">{{ t('tasks.subtitle') }}</p>
+      </div>
+      <AppButton variant="primary" size="touch" @click="creatingStatus = TaskStatus.active">
+        <AppIcon name="plus" />{{ t('tasks.new') }}
+      </AppButton>
     </div>
 
     <AppAlert v-if="errorText">{{ errorText }}</AppAlert>
+    <div role="status" class="notice-slot">
+      <p v-if="hiddenAddedTo" class="notice">
+        <span>{{ t('tasks.addedHidden', { column: t(`tasks.columns.${hiddenAddedTo}`) }) }}</span>
+        <AppButton variant="ghost" size="touch" @click="setFilter({})">{{
+          t('tasks.filters.clear')
+        }}</AppButton>
+      </p>
+    </div>
 
     <TaskFilters
       :filter="filter"
@@ -220,10 +258,20 @@ watch(
           @edit="editingId = $event.id"
           @delete="askDelete"
           @moved="focusColumn"
+          @add="creatingStatus = $event"
         />
       </div>
     </div>
 
+    <NewTaskDialog
+      v-if="creatingStatus"
+      open
+      :status="creatingStatus"
+      :members="people"
+      :team-id="teamId"
+      @created="onCreated"
+      @close="creatingStatus = null"
+    />
     <EditTaskDialog
       v-if="editingTask"
       open
@@ -257,6 +305,13 @@ watch(
 }
 .board__header {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.board__heading {
+  display: flex;
   flex-direction: column;
   gap: 4px;
 }
@@ -271,6 +326,23 @@ watch(
   font-size: 14px;
   line-height: 1.5;
   color: var(--muted);
+}
+.notice-slot:empty {
+  display: none;
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 14px;
 }
 .board__scroll {
   /* Narrow screens scroll the columns here, never the page. */

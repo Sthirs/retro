@@ -9,19 +9,28 @@ export class TasksPage {
   readonly myTasks: Locator;
   readonly menu: Locator;
   readonly editDialog: Locator;
+  readonly newTaskButton: Locator;
+  readonly newTaskDialog: Locator;
   readonly deleteDialog: Locator;
+  /** Says when the filter hides a task just added. */
+  readonly addedHidden: Locator;
   /** Shown once the board has loaded and has no tasks. */
   readonly empty: Locator;
 
   constructor(private readonly page: Page) {
     this.empty = page.getByText(
-      'No tasks yet. Tasks are created in the Discuss phase of a meeting.',
+      'No tasks yet. Add one with New task, or during the Discuss phase of a meeting.',
     );
     this.heading = page.getByRole('heading', { level: 1, name: 'Tasks' });
     this.myTasks = page.getByRole('button', { name: 'My tasks' });
     this.menu = page.getByRole('menu', { name: 'Task actions' });
     this.editDialog = page.getByRole('dialog', { name: 'Edit task' });
+    this.newTaskButton = page.getByRole('button', { name: 'New task', exact: true });
+    this.newTaskDialog = page.getByRole('dialog', { name: 'New task' });
     this.deleteDialog = page.getByRole('dialog', { name: 'Delete this task?' });
+    this.addedHidden = page
+      .getByRole('status')
+      .filter({ hasText: 'The current filter hides it.' });
   }
 
   async goto(teamId: string): Promise<void> {
@@ -36,6 +45,33 @@ export class TasksPage {
   /** The count pill in a column's header. */
   count(name: ColumnName): Locator {
     return this.column(name).getByTestId('count');
+  }
+
+  /** A column's + button, which opens the New task dialog on that column. */
+  addTo(name: ColumnName): Locator {
+    return this.column(name).getByRole('button', { name: `Add task to ${name}` });
+  }
+
+  /** The column radio of the New task dialog. */
+  columnChoice(name: ColumnName): Locator {
+    return this.newTaskDialog.getByRole('radio', { name });
+  }
+
+  /** The New task dialog's editor. */
+  get newTaskEditor(): Locator {
+    return this.newTaskDialog.getByRole('textbox', { name: 'Task' });
+  }
+
+  /** Adds the task in the open New task dialog; resolves once the server saved it. */
+  async addNewTask(): Promise<void> {
+    const saved = this.page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        /\/api\/v1\/teams\/[^/]+\/tasks$/.test(new URL(res.url()).pathname),
+    );
+    await this.newTaskDialog.getByRole('button', { name: 'Add task' }).click();
+    expect((await saved).status()).toBe(201);
+    await expect(this.newTaskDialog).toBeHidden();
   }
 
   /** A card by (part of) its text, on the whole board. */

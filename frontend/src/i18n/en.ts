@@ -71,8 +71,18 @@ export default {
   tasks: {
     title: 'Tasks',
     subtitle:
-      'Created during the Discuss phase of a meeting. Drag cards between columns, or use Move to… from the keyboard.',
-    empty: 'No tasks yet. Tasks are created in the Discuss phase of a meeting.',
+      'Add tasks here or during the Discuss phase of a meeting. Drag cards between columns, or use Move to… from the keyboard.',
+    empty: 'No tasks yet. Add one with New task, or during the Discuss phase of a meeting.',
+    new: 'New task',
+    newTitle: 'New task',
+    newLabel: 'Task',
+    newHint:
+      "Type {'@'} to mention someone. Mentioned people can find it with the Mentioned filter.",
+    column: 'Column',
+    boardOnly: "Tasks added on the board aren't linked to a meeting.",
+    add: 'Add task',
+    addTo: 'Add task to {column}',
+    addedHidden: 'Task added to {column}. The current filter hides it.',
     actions: 'Task actions',
     edit: 'Edit',
     moveTo: 'Move to…',

@@ -967,3 +967,101 @@ async fn an_edit_records_when_and_a_move_does_not() {
     assert_eq!(res.status, 200, "{}", res.text());
     assert_eq!(res.json()["editedAt"], edited.as_str());
 }
+
+// --- Adding a task on the board (spec §10.1) ---------------------------------
+
+async fn add(
+    app: &TestApp,
+    token: &str,
+    team: Uuid,
+    status: &str,
+    content: &str,
+) -> common::TestResponse {
+    app.call(
+        "POST",
+        &format!("/api/v1/teams/{team}/tasks"),
+        token,
+        Some(json!({ "status": status, "content": content })),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_member_adds_a_task_at_the_end_of_a_column() {
+    let app = TestApp::new().await;
+    let alice = app.token_for("alice").await;
+    let bob = app.token_for("bob").await;
+    let (alice_id, bob_id) = (user_id(&app, &alice).await, user_id(&app, &bob).await);
+    let team = create_team(&app, &alice, "Platform").await;
+    join(&app, &alice, team, &bob).await;
+    let first = tasks::insert(&app.db, team, alice_id, TaskStatus::Stuck, "<p>first</p>")
+        .await
+        .unwrap();
+
+    // Bob, a plain member, adds a task mentioning Alice.
+    let res = add(&app, &bob, team, "stuck", &mention(alice_id, "Alice")).await;
+    assert_eq!(res.status, 201, "{}", res.text());
+    let created = res.json();
+    assert_eq!(created["status"], "stuck");
+    assert_eq!(created["author"]["id"], bob_id.to_string());
+    assert_eq!(created["meetingId"], Value::Null);
+    assert_eq!(created["groupId"], Value::Null);
+    assert_eq!(created["editedAt"], Value::Null);
+    assert_eq!(created["mentions"][0]["id"], alice_id.to_string());
+    assert!(created["position"].as_str().unwrap() > first.position.as_str());
+
+    // It is on the board, after the column's last task.
+    let body = list(&app, &alice, team, "").await;
+    assert_eq!(
+        column(&body, "stuck"),
+        vec![
+            first.id.to_string(),
+            created["id"].as_str().unwrap().to_owned()
+        ]
+    );
+    let mine = list(&app, &alice, team, &format!("?mentioned={alice_id}")).await;
+    assert_eq!(ids(&mine), vec![created["id"].as_str().unwrap().to_owned()]);
+}
+
+#[tokio::test]
+async fn adding_a_task_drops_mentions_of_non_members() {
+    let app = TestApp::new().await;
+    let alice = app.token_for("alice").await;
+    let bob = app.token_for("bob").await;
+    let bob_id = user_id(&app, &bob).await;
+    let team = create_team(&app, &alice, "Platform").await;
+
+    let res = add(&app, &alice, team, "future", &mention(bob_id, "Bob")).await;
+    assert_eq!(res.status, 201, "{}", res.text());
+    assert_eq!(res.json()["mentions"], json!([]));
+}
+
+#[tokio::test]
+async fn adding_a_blank_task_is_rejected() {
+    let app = TestApp::new().await;
+    let alice = app.token_for("alice").await;
+    let team = create_team(&app, &alice, "Platform").await;
+
+    for content in ["", "<p></p>", "   "] {
+        let res = add(&app, &alice, team, "active", content).await;
+        assert_eq!(res.status, 400, "{content:?}: {}", res.text());
+        assert_eq!(res.json()["code"], "invalid_task_content");
+    }
+    assert_eq!(list(&app, &alice, team, "").await, json!([]));
+}
+
+#[tokio::test]
+async fn strangers_cannot_add_tasks() {
+    let app = TestApp::new().await;
+    let alice = app.token_for("alice").await;
+    let bob = app.token_for("bob").await;
+    let team = create_team(&app, &alice, "Platform").await;
+
+    let res = add(&app, &bob, team, "active", "<p>sneaky</p>").await;
+    assert_eq!(res.status, 404);
+    assert_eq!(res.json()["code"], "team_not_found");
+    let res = add(&app, &alice, Uuid::now_v7(), "active", "<p>nowhere</p>").await;
+    assert_eq!(res.status, 404);
+    assert_eq!(res.json()["code"], "team_not_found");
+    assert_eq!(list(&app, &alice, team, "").await, json!([]));
+}

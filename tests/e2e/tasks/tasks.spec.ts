@@ -282,6 +282,105 @@ test.describe("tasks board", () => {
     await finn.context().close();
   });
 
+  test("new task: added on the board, with a mention, in the picked column, live for the team", async ({
+    page,
+    browser,
+  }) => {
+    const finn = await finnJoins(page, browser);
+    const finnTasks = new TasksPage(finn);
+    await finnTasks.goto(teamId);
+    await expect(finnTasks.empty).toBeVisible();
+
+    const tasks = new TasksPage(page);
+    await tasks.goto(teamId);
+    await expect(tasks.empty).toBeVisible();
+
+    // The header button opens the dialog on Active, with the editor focused.
+    await tasks.newTaskButton.click();
+    await expect(tasks.newTaskDialog).toBeVisible();
+    await expect(tasks.columnChoice("Active")).toBeChecked();
+    await expect(tasks.newTaskDialog).toContainText(
+      "Tasks added on the board aren't linked to a meeting.",
+    );
+    await expect(tasks.newTaskEditor).toBeFocused();
+    await page.keyboard.type("Update the on-call runbook ");
+    await page.keyboard.type("@Fin");
+    await expect(
+      page.getByRole("option", { name: USERS.finn.name }),
+    ).toBeVisible();
+    await page.keyboard.press("Enter");
+    await tasks.columnChoice("Stuck").check();
+    await tasks.addNewTask();
+
+    const card = tasks.card("Update the on-call runbook");
+    await expect(tasks.cards("Stuck")).toHaveCount(1);
+    await expect(tasks.cards("Stuck")).toContainText(
+      "Update the on-call runbook",
+    );
+    await expect(card.locator('span[data-type="mention"]')).toHaveText(
+      `@${USERS.finn.name}`,
+    );
+    await expect(card).not.toContainText("Meeting");
+    await expect(tasks.count("Stuck")).toHaveText("1");
+    await expect(tasks.empty).toBeHidden();
+
+    // Finn sees it at once, and finds it with My tasks (he is mentioned).
+    await expect(finnTasks.cards("Stuck")).toContainText(
+      "Update the on-call runbook",
+    );
+    await finnTasks.filterMine();
+    await expect(finn.getByRole("article")).toHaveCount(1);
+
+    // A column's + opens the dialog on that column; Ctrl + Enter adds the task.
+    await tasks.addTo("Done").click();
+    await expect(tasks.columnChoice("Done")).toBeChecked();
+    await tasks.newTaskEditor.click();
+    await page.keyboard.type("Archive the old dashboards");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(tasks.newTaskDialog).toBeHidden();
+    await expect(tasks.cards("Done")).toContainText(
+      "Archive the old dashboards",
+    );
+
+    // Cancel adds nothing.
+    await tasks.addTo("Future").click();
+    await tasks.newTaskEditor.click();
+    await page.keyboard.type("Never mind");
+    await tasks.newTaskDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(tasks.newTaskDialog).toBeHidden();
+    await expect(tasks.cards("Future")).toHaveCount(0);
+    await finn.context().close();
+  });
+
+  test("new task: a stray click keeps the draft, and a task the filter hides is announced", async ({
+    page,
+  }) => {
+    const tasks = new TasksPage(page);
+    await tasks.goto(teamId);
+    // My tasks: only tasks that mention erin, which the new one will not.
+    await tasks.filterMine();
+    await expect(page).toHaveURL(/mentioned=/);
+
+    await tasks.addTo("Future").click();
+    await tasks.newTaskEditor.click();
+    await page.keyboard.type("Rotate the API keys");
+    // A click outside the dialog does not throw the draft away.
+    await page.mouse.click(5, 5);
+    await expect(tasks.newTaskDialog).toBeVisible();
+    await expect(tasks.newTaskEditor).toContainText("Rotate the API keys");
+
+    await tasks.addNewTask();
+    await expect(tasks.addedHidden).toContainText(
+      "Task added to Future. The current filter hides it.",
+    );
+    await expect(tasks.card("Rotate the API keys")).toHaveCount(0);
+
+    await tasks.addedHidden.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page).not.toHaveURL(/mentioned=/);
+    await expect(tasks.addedHidden).toHaveCount(0);
+    await expect(tasks.cards("Future")).toContainText("Rotate the API keys");
+  });
+
   test("images: a GIF added to a task is shown, as WebP, to the whole team", async ({
     page,
     browser,

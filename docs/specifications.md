@@ -320,9 +320,12 @@ The summary has its own address inside the team pages (§15.2); opening an ended
 ### 10.1 Board
 
 - Each team has one task board, with four columns: **Future**, **Stuck**, **Active**, **Done**.
-- Tasks are created **only during meetings** (Discuss phase).
+- Tasks are created during a meeting (Discuss phase, §9.5), or by any team member **directly on the board**:
+  - **New task** in the board header, or the **+** of a column, opens the *New task* dialog: the task's rich text (with @mentions and images), and the column it goes to (the column whose **+** was used, otherwise **Active**);
+  - **Add task** (or Ctrl + Enter) adds it at the end of that column; a board task is not linked to any meeting or group. Once **Add task** is pressed, the dialog cannot be closed until the answer arrives; a click outside the dialog does not close it while it holds text;
+  - when the board's filter hides the new task, the board says so (the column it was added to) and offers to clear the filters.
 - Task card:
-  - creation date (and source meeting, as a link);
+  - creation date (and source meeting, as a link, when it was written in one);
   - rich text (including images), which can contain **@mentions** of team members (rendered as chips; mentioned users can filter "my tasks"). Mentions do **not** trigger notifications;
   - author at the bottom (avatar + name).
 - Cards can be **dragged and dropped** between columns and reordered within a column. Any team member can move cards.
@@ -646,6 +649,7 @@ The group endpoints are open to participants during Group (409 `wrong_phase`, `m
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/teams/{teamId}/tasks` | Board, with filters |
+| POST | `/teams/{teamId}/tasks` | `{ content, status }`: create a task directly on the board (any member); it lands at the end of the `status` column, without meeting or group. Answers 201 with the task. Errors: 400 `invalid_task_content`, `attachment_not_found`, 404 `team_not_found` |
 | POST | `/meetings/{id}/tasks` | `{ groupId, content }`: create a task for the current group (participants, Discuss phase); it lands at the end of Active. Answers 201 with the meeting state. Errors: 400 `invalid_task_content`, 403 `not_participant`, 404 `group_not_found`, 409 `meeting_ended`, `wrong_phase`, `not_current_group` |
 | PATCH | `/tasks/{tid}` | Edit content |
 | PUT | `/tasks/{tid}/position` | `{ status, beforeId?, afterId? }`: the moved task ends up directly after `afterId`, or directly before `beforeId` when only that is given; with neither, at the end of the column. A stale pair (`afterId` not before `beforeId`) answers 409 `stale_position` |
@@ -754,7 +758,7 @@ backend/
 ### 16.3 Rules enforced on the server
 
 - Membership and role checks on every endpoint and every WS subscription.
-- Phase guards: e.g. no reflection edits after Reflect, votes only during Vote, tasks only during Discuss.
+- Phase guards: e.g. no reflection edits after Reflect, votes only during Vote, tasks of a meeting only during Discuss (tasks can also be added on the board at any time).
 - Vote limits (budget and maximum per group) checked transactionally.
 - Reflection content is never leaked to other users during Reflect, and `author_id` is never serialized for other users.
 - At least one admin per team, enforced transactionally.

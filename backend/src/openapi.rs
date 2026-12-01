@@ -52,6 +52,7 @@ use crate::{
         api::invitations::decline_invitation,
         api::join::join_team,
         api::tasks::list_tasks,
+        api::tasks::create_board_task,
         api::tasks::move_task,
         api::tasks::update_task,
         api::tasks::delete_task,

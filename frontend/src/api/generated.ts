@@ -49,6 +49,28 @@ export interface ColumnWritingDto {
 }
 
 /**
+ * Where a task sits on the board (spec §9).
+ */
+export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus];
+
+export const TaskStatus = {
+  future: 'future',
+  stuck: 'stuck',
+  active: 'active',
+  done: 'done',
+} as const;
+
+/**
+ * A task added directly on the board.
+ */
+export interface CreateBoardTaskRequest {
+  /** Rich text (HTML), sanitized on the server; `@` mentions of team members. */
+  content: string;
+  /** The column the task is added to, at its end. */
+  status: TaskStatus;
+}
+
+/**
  * A card dropped onto another card.
  */
 export interface CreateGroupRequest {
@@ -156,18 +178,6 @@ export interface SummaryGroupDto {
    */
   votes?: number | null;
 }
-
-/**
- * Where a task sits on the board (spec §9).
- */
-export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus];
-
-export const TaskStatus = {
-  future: 'future',
-  stuck: 'stuck',
-  active: 'active',
-  done: 'done',
-} as const;
 
 /**
  * A task on the board.
@@ -4059,6 +4069,58 @@ export const listTasks = async (
   return apiFetch<listTasksResponse>(getListTasksUrl(teamId, params), {
     ...options,
     method: 'GET',
+  });
+};
+
+export type createBoardTaskResponse201 = {
+  data: TaskDto;
+  status: 201;
+};
+
+export type createBoardTaskResponse400 = {
+  data: Problem;
+  status: 400;
+};
+
+export type createBoardTaskResponse401 = {
+  data: Problem;
+  status: 401;
+};
+
+export type createBoardTaskResponse404 = {
+  data: Problem;
+  status: 404;
+};
+
+export type createBoardTaskResponseSuccess = createBoardTaskResponse201 & {
+  headers: Headers;
+};
+export type createBoardTaskResponseError = (
+  createBoardTaskResponse400 | createBoardTaskResponse401 | createBoardTaskResponse404
+) & {
+  headers: Headers;
+};
+
+export type createBoardTaskResponse = createBoardTaskResponseSuccess | createBoardTaskResponseError;
+
+export const getCreateBoardTaskUrl = (teamId: string) => {
+  return `/api/v1/teams/${teamId}/tasks`;
+};
+
+/**
+ * @summary Adds a task directly on the board, at the end of a column, linked to no
+meeting. Any team member may.
+ */
+export const createBoardTask = async (
+  teamId: string,
+  createBoardTaskRequest: CreateBoardTaskRequest,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<createBoardTaskResponse> => {
+  return apiFetch<createBoardTaskResponse>(getCreateBoardTaskUrl(teamId), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createBoardTaskRequest),
   });
 };
 

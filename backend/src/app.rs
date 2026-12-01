@@ -62,7 +62,10 @@ pub fn router(state: AppState) -> Router {
             "/teams/{team_id}/join-link",
             get(api::teams::get_join_link).post(api::teams::update_join_link),
         )
-        .route("/teams/{team_id}/tasks", get(api::tasks::list_tasks))
+        .route(
+            "/teams/{team_id}/tasks",
+            get(api::tasks::list_tasks).post(api::tasks::create_board_task),
+        )
         // One byte over the limit, so the handler (not axum) rejects an
         // oversize body with problem JSON.
         .route(

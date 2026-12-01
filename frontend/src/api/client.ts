@@ -1,6 +1,7 @@
 export * as api from './generated';
 export type {
   AuthConfig,
+  CreateBoardTaskRequest,
   DiscussGroupDto,
   DragDto,
   EndedMeetingSummaryDto,

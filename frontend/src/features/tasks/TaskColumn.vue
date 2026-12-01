@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { VueDraggable } from 'vue-draggable-plus';
 
 import type { TaskDto, TaskStatus } from '@/api/client';
+import AppIcon from '@/components/AppIcon.vue';
 import TaskStatusPill from '@/components/TaskStatusPill.vue';
 import TaskCard from '@/features/tasks/TaskCard.vue';
 import { useTasksStore } from '@/stores/tasks';
@@ -14,6 +15,8 @@ const emit = defineEmits<{
   edit: [task: TaskDto];
   delete: [task: TaskDto];
   moved: [status: TaskStatus];
+  /** The column's + button: add a task here. */
+  add: [status: TaskStatus];
 }>();
 const { t } = useI18n();
 const store = useTasksStore();
@@ -40,8 +43,18 @@ function onDrop(event: DropEvent): void {
   <!-- tabindex -1: focus lands here after a card is moved or deleted from its menu. -->
   <section class="column" :aria-label="name" :data-column="status" tabindex="-1">
     <div class="column__header">
-      <TaskStatusPill :status="status">{{ name }}</TaskStatusPill>
-      <span class="column__count" data-testid="count">{{ tasks.length }}</span>
+      <span class="column__heading">
+        <TaskStatusPill :status="status">{{ name }}</TaskStatusPill>
+        <span class="column__count" data-testid="count">{{ tasks.length }}</span>
+      </span>
+      <button
+        type="button"
+        class="column__add"
+        :aria-label="t('tasks.addTo', { column: name })"
+        @click="emit('add', status)"
+      >
+        <AppIcon name="plus" />
+      </button>
     </div>
     <VueDraggable
       :model-value="cards"
@@ -88,7 +101,41 @@ function onDrop(event: DropEvent): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 4px;
+  padding: 0 0 0 4px;
+}
+.column__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.column__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+/* A 44 px touch target around the 32 px drawn button. */
+.column__add::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.column__add:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.column__add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .column__count {
   font-size: 13px;

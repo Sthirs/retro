@@ -55,9 +55,7 @@ export function randomIndex(count: number, randomUint32: () => number = secureUi
  * inside the segment (0.5: its middle).
  */
 export function stopRotation(from: number, index: number, count: number, offset = 0.5): number {
-  // codeql[js/biased-cryptographic-random] Geometry, not sampling: `index` is already uniform.
   const target = -((index + offset) * 360) / count;
-  // codeql[js/biased-cryptographic-random] Normalises an angle; no randomness is drawn here.
   const delta = (((target - from) % 360) + 360) % 360;
   return from + TURNS * 360 + delta;
 }

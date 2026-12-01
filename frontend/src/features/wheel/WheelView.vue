@@ -75,8 +75,9 @@ function spin(): void {
   const candidates = onWheel.value;
   if (spinning.value || candidates.length === 0) return;
   // The pick is drawn first; the animation only shows it.
-  const index = randomIndex(candidates.length);
-  const winner = candidates[index]!.user.id;
+  const winner = candidates[randomIndex(candidates.length)]!.user.id;
+  // The wheel turns to the winner's segment: the draw itself is never scaled.
+  const index = candidates.findIndex((candidate) => candidate.user.id === winner);
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   durationMs.value = reduced ? 0 : SPIN_MS;
   rotation.value = stopRotation(

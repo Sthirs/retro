@@ -114,7 +114,7 @@ describe('Wheel', () => {
 
     vi.useFakeTimers();
     await spinButton(wrapper).trigger('click');
-    expect(spinButton(wrapper).attributes('disabled')).toBeDefined();
+    expect(spinButton(wrapper).attributes('aria-disabled')).toBe('true');
     expect(checkboxes(wrapper).every((b) => b.attributes('disabled') !== undefined)).toBe(true);
     expect(result(wrapper).text()).toBe('');
 
@@ -124,6 +124,7 @@ describe('Wheel', () => {
     expect(result(wrapper).text()).toContain("Today's pick");
     expect(hint(wrapper)).toBe('');
     expect(spinButton(wrapper).attributes('disabled')).toBeUndefined();
+    expect(spinButton(wrapper).attributes('aria-disabled')).toBeUndefined();
     expect(checkboxes(wrapper).some((b) => b.attributes('disabled') !== undefined)).toBe(false);
   });
 
@@ -150,11 +151,20 @@ describe('Wheel', () => {
     vi.runAllTimers();
     await flushPromises();
     const first = wrapper.get('[data-testid="spin-wheel"]').element.parentElement!.style.transform;
-    await button(wrapper, 'Spin again')!.trigger('click');
+    const again = button(wrapper, 'Spin again')!;
+    (again.element as HTMLButtonElement).focus();
+    await again.trigger('click');
     expect(pickedText(wrapper)).toBe('');
-    expect(spinButton(wrapper).attributes('disabled')).toBeDefined();
+    expect(spinButton(wrapper).attributes('aria-disabled')).toBe('true');
+    // Spin again is gone: the keyboard focus moves to Spin instead of the page.
+    expect(document.activeElement).toBe(spinButton(wrapper).element);
     const second = wrapper.get('[data-testid="spin-wheel"]').element.parentElement!.style.transform;
     expect(second).not.toBe(first);
+    // Spin does nothing while the wheel turns.
+    await spinButton(wrapper).trigger('click');
+    expect(wrapper.get('[data-testid="spin-wheel"]').element.parentElement!.style.transform).toBe(
+      second,
+    );
     vi.runAllTimers();
     await flushPromises();
     expect(pickedText(wrapper)).toMatch(/^(Alice Rossi|Bob Bianchi|Carol Verdi)$/);

@@ -3,7 +3,7 @@
  * The wheel (spec §7.3): one segment per member, a fixed pointer at the top and
  * the Spin button in the middle. Without members it is an empty ring.
  */
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { segmentColor, wheelLabels, type WheelLabel } from '@/features/wheel/wheel';
@@ -14,12 +14,29 @@ const props = defineProps<{
   rotation: number;
   /** How long the wheel takes to reach `rotation`; 0 jumps there. */
   durationMs: number;
+  /** Nobody to pick: Spin is disabled. */
   disabled: boolean;
+  /**
+   * The wheel is turning: Spin does nothing, but stays focusable so the
+   * keyboard focus is not lost while it turns.
+   */
+  busy: boolean;
 }>();
 
 const emit = defineEmits<{ spin: [] }>();
 
 const { t } = useI18n();
+
+const spinButton = ref<HTMLButtonElement | null>(null);
+
+defineExpose({
+  /** Moves the keyboard focus to the Spin button. */
+  focus: () => spinButton.value?.focus(),
+});
+
+function onSpin(): void {
+  if (!props.busy) emit('spin');
+}
 
 const SIZE = 440;
 const CENTER = SIZE / 2;
@@ -135,7 +152,14 @@ const wheelStyle = computed(() => ({
         </svg>
       </div>
     </div>
-    <button type="button" class="wheel__spin" :disabled="disabled" @click="emit('spin')">
+    <button
+      ref="spinButton"
+      type="button"
+      class="wheel__spin"
+      :disabled="disabled"
+      :aria-disabled="busy ? 'true' : undefined"
+      @click="onSpin"
+    >
       {{ t('wheel.spin') }}
     </button>
   </div>
@@ -205,10 +229,11 @@ const wheelStyle = computed(() => ({
   box-shadow: var(--shadow-spin);
   cursor: pointer;
 }
-.wheel__spin:hover:not(:disabled) {
+.wheel__spin:hover:not(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
-.wheel__spin:disabled {
+.wheel__spin:disabled,
+.wheel__spin[aria-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.75;
 }

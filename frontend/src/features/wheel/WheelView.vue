@@ -93,6 +93,17 @@ function spin(): void {
   }, durationMs.value);
 }
 
+const wheel = ref<InstanceType<typeof SpinWheel> | null>(null);
+
+/**
+ * Spin again goes away with the pick it belongs to: move the keyboard focus to
+ * Spin first, so it is not lost, and pressing Enter there spins once more.
+ */
+function spinAgain(): void {
+  wheel.value?.focus();
+  spin();
+}
+
 onMounted(() => void load());
 onBeforeUnmount(() => clearTimeout(timer));
 
@@ -121,10 +132,12 @@ watch(teamId, () => {
     <div v-if="loaded && !error" class="wheel-page__body">
       <section class="stage" :aria-label="t('wheel.wheel')">
         <SpinWheel
+          ref="wheel"
           :members="segments"
           :rotation="rotation"
           :duration-ms="durationMs"
-          :disabled="spinning || segments.length === 0"
+          :disabled="segments.length === 0"
+          :busy="spinning"
           @spin="spin"
         />
 
@@ -141,7 +154,7 @@ watch(teamId, () => {
                 <span class="pick__label">{{ t('wheel.pick') }}</span>
                 <span class="pick__name" data-testid="wheel-picked">{{ picked.displayName }}</span>
               </div>
-              <AppButton size="touch" :disabled="spinning" @click="spin">
+              <AppButton size="touch" :disabled="spinning" @click="spinAgain">
                 <AppIcon name="refresh" :size="16" />
                 {{ t('wheel.spinAgain') }}
               </AppButton>

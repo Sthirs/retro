@@ -81,9 +81,11 @@ test.describe('member wheel', () => {
     await expect(wheel.hint).toHaveCount(0);
     await expect(wheel.spin).toBeEnabled();
 
-    // Spin again turns the wheel once more.
-    await wheel.spinAgain.click();
+    // Spin again turns the wheel once more, and hands the keyboard focus to Spin.
+    await wheel.spinAgain.focus();
+    await page.keyboard.press('Enter');
     await expect(wheel.spin).toBeDisabled();
+    await expect(wheel.spin).toBeFocused();
     await expect(wheel.picked).toHaveText(INES.name, { timeout: 10_000 });
 
     // Back to everyone: the pick clears, and the next one is one of the three.

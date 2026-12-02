@@ -121,12 +121,13 @@ jobs:
           - backend
 
     steps:
+      # Each artifact lands in its own digests-<app>-<arch>/ directory, so the
+      # manifest step can check that every architecture is present.
       - name: Download digests
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ${{ runner.temp }}/digests
           pattern: digests-${{ matrix.app }}-*
-          merge-multiple: true
 
       - name: Set image name
         env:
@@ -155,21 +156,29 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha
 
+      # Refuse to publish unless every architecture has exactly one digest, so
+      # a missing or expired artifact never yields a single-platform release.
       - name: Create and push multi-arch manifest
-        working-directory: ${{ runner.temp }}/digests
+        env:
+          APP: ${{ matrix.app }}
+          # Keep in sync with the platforms in the build matrix.
+          ARCHS: amd64 arm64
         run: |
+          shopt -s nullglob
+          refs=()
+          for arch in $ARCHS; do
+            files=("$RUNNER_TEMP/digests/digests-${APP}-${arch}"/*)
+            if (( ${#files[@]} != 1 )); then
+              echo "::error::Expected one ${arch} digest for ${IMAGE}, found ${#files[@]}; re-run the build jobs."
+              exit 1
+            fi
+            refs+=("${IMAGE}@sha256:$(basename "${files[0]}")")
+          done
           args=()
           while IFS= read -r tag; do args+=(-t "$tag"); done \
             < <(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
           while IFS= read -r annotation; do args+=(--annotation "$annotation"); done \
             < <(jq -r '.annotations[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
-          shopt -s nullglob
-          refs=()
-          for digest in *; do refs+=("${IMAGE}@sha256:${digest}"); done
-          if (( ${#refs[@]} == 0 )); then
-            echo "::error::No digests found for ${IMAGE}; re-run the build jobs."
-            exit 1
-          fi
           docker buildx imagetools create "${args[@]}" "${refs[@]}"
 
       - name: Inspect image

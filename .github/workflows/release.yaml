@@ -68,11 +68,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Same tags as the merge job, so the image labels (e.g. version) match the
+      # published tags.
       - name: Extract metadata for Docker
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
 
       - name: Build and push image by digest
         id: build
@@ -101,7 +107,8 @@ jobs:
           name: digests-${{ matrix.app }}-${{ env.ARCH }}
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
-          retention-days: 1
+          # Long enough to re-run a failed merge job without rebuilding.
+          retention-days: 7
 
   merge:
     runs-on: ubuntu-latest
@@ -156,8 +163,13 @@ jobs:
             < <(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
           while IFS= read -r annotation; do args+=(--annotation "$annotation"); done \
             < <(jq -r '.annotations[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          shopt -s nullglob
           refs=()
           for digest in *; do refs+=("${IMAGE}@sha256:${digest}"); done
+          if (( ${#refs[@]} == 0 )); then
+            echo "::error::No digests found for ${IMAGE}; re-run the build jobs."
+            exit 1
+          fi
           docker buildx imagetools create "${args[@]}" "${refs[@]}"
 
       - name: Inspect image

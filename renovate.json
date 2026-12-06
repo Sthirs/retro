@@ -6,6 +6,9 @@
     ":dependencyDashboard",
     "schedule:weekly"
   ],
+  "automerge": true,
+  "automergeType": "pr",
+  "platformAutomerge": true,
   "packageRules": [
     {
       "matchUpdateTypes": ["minor", "patch"],

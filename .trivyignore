@@ -1,0 +1,8 @@
+# Trivy ignore list — every entry needs a justification and an expiry.
+
+# rsa 0.9.x — Marvin timing side-channel (RUSTSEC-2023-0071), fixed in rsa 0.10.0.
+# Pulled in only by openidconnect 4.1.0 (latest release, pins rsa 0.9). The
+# backend uses it solely to verify ID-token signatures with the IdP's public
+# keys; the attack needs private-key decryption/signing, which we never do.
+# Drop this entry once openidconnect moves to rsa >= 0.10.
+CVE-2023-49092 exp:2027-06-30

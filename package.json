@@ -31,8 +31,8 @@
     "screenshots": "bash ./scripts/capture-screenshots.sh"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "26.6.11",
-    "concurrently": "10.0.7"
+    "concurrently": "10.1.0"
   }
 }

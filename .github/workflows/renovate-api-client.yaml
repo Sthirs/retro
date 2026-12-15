@@ -1,0 +1,86 @@
+name: Renovate API client
+
+# Regenerates frontend/openapi.json and frontend/src/api/generated.ts on
+# Renovate PRs. Generator (orval) or backend (utoipa) bumps change the output,
+# which would otherwise fail the "generated API client is up to date" check in
+# tests.yaml. The hosted Renovate app cannot run postUpgradeTasks, so this
+# workflow does it instead.
+#
+# - The push uses MY_RELEASE_PLEASE_TOKEN: pushes made with GITHUB_TOKEN do not
+#   trigger workflows, so the required checks would never run on the new head.
+# - Commits are authored by github-actions[bot], listed in renovate.json's
+#   gitIgnoredAuthors so Renovate keeps rebasing the branch.
+# - The push dismisses the approval given by bot-auto-merge.yaml (stale reviews
+#   are dismissed on push), so this workflow approves again with GITHUB_TOKEN.
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  regenerate:
+    # Only when Renovate opened the PR AND triggered this event, from a branch of
+    # this repository. Our own push is not by renovate[bot], so it cannot loop.
+    if: >-
+      github.event.pull_request.user.login == 'renovate[bot]'
+      && github.actor == 'renovate[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          rust-src-dir: backend
+          cache: false
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: backend
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Regenerate API client
+        run: npm run api:generate
+
+      - name: Commit and push
+        id: push
+        run: |
+          if git diff --quiet -- frontend/openapi.json frontend/src/api/generated.ts; then
+            echo "API client is up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add frontend/openapi.json frontend/src/api/generated.ts
+          git commit -m "chore(deps): regenerate API client"
+          git push origin "HEAD:refs/heads/${HEAD_REF}"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+
+      - name: Approve again
+        if: steps.push.outputs.pushed == 'true'
+        run: gh pr review --approve "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

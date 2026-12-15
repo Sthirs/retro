@@ -6,6 +6,7 @@
     ":dependencyDashboard",
     "schedule:weekly"
   ],
+  "gitIgnoredAuthors": ["41898283+github-actions[bot]@users.noreply.github.com"],
   "automerge": true,
   "automergeType": "pr",
   "platformAutomerge": true,

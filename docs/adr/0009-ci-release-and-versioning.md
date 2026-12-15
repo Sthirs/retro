@@ -26,7 +26,9 @@ We will use GitHub Actions:
 - The backend crate version stays `0.0.0`; the binary reports `APP_VERSION`, passed as a
   Docker build argument, so `Cargo.lock` never changes on release.
 - **Renovate** updates dependencies weekly (grouped minor/patch), security fixes at
-  any time. Actions and base images are pinned by digest.
+  any time. Actions and base images are pinned by digest. On Renovate PRs,
+  `renovate-api-client.yaml` regenerates the API client and commits it when a
+  dependency bump changes the generated output.
 
 ## Alternatives considered
 

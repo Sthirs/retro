@@ -148,7 +148,8 @@ scripts/restart.sh      # rollout restart backend and frontend
   SSO sign-in.
 - The API contract is generated: after changing an endpoint or DTO run
   `npm run api:generate` and commit `frontend/openapi.json` and
-  `frontend/src/api/generated.ts`.
+  `frontend/src/api/generated.ts`. On Renovate PRs the
+  `renovate-api-client.yaml` workflow regenerates and commits them automatically.
 - Development runs over HTTPS, like production, so cookies are always `Secure`.
   `scripts/deploy.sh` issues a mkcert certificate for the dev host (kept in
   `.dev-certs/`) and stores it with the mkcert root CA as the `retro-dev-tls` and

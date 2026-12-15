@@ -30,7 +30,8 @@ We will use GitHub Actions:
   `renovate-api-client.yaml` regenerates the API client and commits it when a
   dependency bump changes the generated output. Regeneration runs the bumped
   dependencies without secrets; a separate job that runs no dependency code holds
-  the push token and commits only the two generated files.
+  the push token and commits only the two generated files. That commit dismisses
+  the bot approval, so a maintainer reviews and approves it before automerge.
 
 ## Alternatives considered
 

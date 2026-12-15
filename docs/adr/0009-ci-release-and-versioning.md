@@ -28,7 +28,9 @@ We will use GitHub Actions:
 - **Renovate** updates dependencies weekly (grouped minor/patch), security fixes at
   any time. Actions and base images are pinned by digest. On Renovate PRs,
   `renovate-api-client.yaml` regenerates the API client and commits it when a
-  dependency bump changes the generated output.
+  dependency bump changes the generated output. Regeneration runs the bumped
+  dependencies without secrets; a separate job that runs no dependency code holds
+  the push token and commits only the two generated files.
 
 ## Alternatives considered
 

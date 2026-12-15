@@ -6,24 +6,30 @@ name: Renovate API client
 # tests.yaml. The hosted Renovate app cannot run postUpgradeTasks, so this
 # workflow does it instead.
 #
+# - Two jobs keep the push token away from dependency code. `generate` runs the
+#   bumped dependencies (npm install scripts, build.rs) with a read-only
+#   GITHUB_TOKEN and no secrets, and uploads the two generated files. `push`
+#   runs only git and gh: it copies exactly those two files into a fresh
+#   checkout, commits and pushes.
 # - The push uses MY_RELEASE_PLEASE_TOKEN: pushes made with GITHUB_TOKEN do not
 #   trigger workflows, so the required checks would never run on the new head.
 # - Commits are authored by github-actions[bot], listed in renovate.json's
 #   gitIgnoredAuthors so Renovate keeps rebasing the branch.
 # - The push dismisses the approval given by bot-auto-merge.yaml (stale reviews
-#   are dismissed on push), so this workflow approves again with GITHUB_TOKEN.
+#   are dismissed on push), so this workflow approves again with GITHUB_TOKEN,
+#   on the pushed commit once it is the PR head.
+# - Concurrency is set per job, not per workflow: the run triggered by our own
+#   push skips both jobs, so it never cancels the run that is still approving.
 
 on:
   pull_request:
     branches:
       - main
 
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 jobs:
-  regenerate:
+  generate:
     # Only when Renovate opened the PR AND triggered this event, from a branch of
     # this repository. Our own push is not by renovate[bot], so it cannot loop.
     if: >-
@@ -31,13 +37,20 @@ jobs:
       && github.actor == 'renovate[bot]'
       && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: renovate-api-client-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          token: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -62,8 +75,70 @@ jobs:
       - name: Regenerate API client
         run: npm run api:generate
 
+      - name: Detect changes
+        id: diff
+        run: |
+          if git diff --quiet -- frontend/openapi.json frontend/src/api/generated.ts; then
+            echo "API client is up to date."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload generated client
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-client
+          path: |
+            frontend/openapi.json
+            frontend/src/api/generated.ts
+          if-no-files-found: error
+          retention-days: 1
+
+  push:
+    needs: generate
+    if: needs.generate.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    # Queued, never cancelled: a push must always be followed by its approval.
+    concurrency:
+      group: renovate-api-client-push-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+
+    steps:
+      # Only git and gh run in this job: no dependency code sees the token.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          token: ${{ secrets.MY_RELEASE_PLEASE_TOKEN }}
+
+      - name: Download generated client
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-client
+          path: ${{ runner.temp }}/api-client
+
+      - name: Apply generated client
+        env:
+          SRC: ${{ runner.temp }}/api-client
+        run: |
+          install -m 644 "$SRC/openapi.json" frontend/openapi.json
+          install -m 644 "$SRC/src/api/generated.ts" frontend/src/api/generated.ts
+          unexpected=$(git status --porcelain --untracked-files=all | cut -c4- \
+            | grep -vxF -e frontend/openapi.json -e frontend/src/api/generated.ts || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::Unexpected changes: $unexpected"
+            exit 1
+          fi
+
       - name: Commit and push
         id: push
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if git diff --quiet -- frontend/openapi.json frontend/src/api/generated.ts; then
             echo "API client is up to date."
@@ -72,15 +147,36 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add frontend/openapi.json frontend/src/api/generated.ts
-          git commit -m "chore(deps): regenerate API client"
-          git push origin "HEAD:refs/heads/${HEAD_REF}"
-          echo "pushed=true" >> "$GITHUB_OUTPUT"
-        env:
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          git -c core.hooksPath=/dev/null commit -m "chore(deps): regenerate API client"
+          if ! git -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/${HEAD_REF}"; then
+            remote=$(git ls-remote origin "refs/heads/${HEAD_REF}" | cut -f1)
+            if [ "$remote" != "$HEAD_SHA" ]; then
+              echo "::notice::${HEAD_REF} moved on to ${remote}; the run for that head regenerates the client."
+              exit 0
+            fi
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # Approve the pushed commit only once it is the PR head; an approval on
+      # the old head would be dismissed as stale.
       - name: Approve again
-        if: steps.push.outputs.pushed == 'true'
-        run: gh pr review --approve "$PR_URL"
+        if: steps.push.outputs.sha != ''
         env:
+          SHA: ${{ steps.push.outputs.sha }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for _ in $(seq 24); do
+            head=$(gh pr view "$PR_URL" --json headRefOid -q .headRefOid)
+            [ "$head" = "$SHA" ] && break
+            sleep 5
+          done
+          if [ "$head" != "$SHA" ]; then
+            echo "::error::PR head is ${head}, expected ${SHA}"
+            exit 1
+          fi
+          gh api --method POST "repos/${REPO}/pulls/${PR_NUMBER}/reviews" \
+            -f event=APPROVE -f commit_id="$SHA"

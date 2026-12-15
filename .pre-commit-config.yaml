@@ -52,7 +52,7 @@ repos:
         args: [-x]
 
   - repo: https://github.com/hadolint/hadolint
-    rev: 2eece55955ced00200be9729e9728cb7dacca505 # frozen: v2.15.1
+    rev: 362774a60f0f9bec4aabb7c6c367a7c40630ee00 # frozen: v2.16.1
     hooks:
       - id: hadolint-docker
 
@@ -63,7 +63,7 @@ repos:
         exclude: CHANGELOG\.md$
 
   - repo: https://github.com/renovatebot/pre-commit-hooks
-    rev: 475adff2b94e524e2d7157bf2a5a1f7d1f685770 # frozen: 45.17.0
+    rev: 5f2bfca163897ea09f43d9ac234177565611b398 # frozen: 45.38.0
     hooks:
       - id: renovate-config-validator
         args: [--strict]

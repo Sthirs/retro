@@ -997,6 +997,16 @@ const getHeaders = (
   >;
 };
 
+const jsonRequestOptions = <Method extends string>(
+  method: Method,
+  body: unknown,
+  headers: globalThis.Parameters<typeof getHeaders>[number],
+) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getAttachmentResponse200 = {
   data: Blob;
   status: 200;
@@ -1112,9 +1122,7 @@ export const login = async (
 ): Promise<loginResponse> => {
   return apiFetch<loginResponse>(getLoginUrl(), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(loginRequest),
+    ...jsonRequestOptions('POST', loginRequest, options?.headers),
   });
 };
 
@@ -1308,9 +1316,7 @@ export const renameGroup = async (
 ): Promise<renameGroupResponse> => {
   return apiFetch<renameGroupResponse>(getRenameGroupUrl(groupId), {
     ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(renameGroupRequest),
+    ...jsonRequestOptions('PATCH', renameGroupRequest, options?.headers),
   });
 };
 
@@ -1366,9 +1372,7 @@ export const vote = async (
 ): Promise<voteResponse> => {
   return apiFetch<voteResponse>(getVoteUrl(groupId), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(voteRequest),
+    ...jsonRequestOptions('POST', voteRequest, options?.headers),
   });
 };
 
@@ -1622,9 +1626,7 @@ export const updateMe = async (
 ): Promise<updateMeResponse> => {
   return apiFetch<updateMeResponse>(getUpdateMeUrl(), {
     ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateMeRequest),
+    ...jsonRequestOptions('PATCH', updateMeRequest, options?.headers),
   });
 };
 
@@ -1858,9 +1860,7 @@ export const renameMeeting = async (
 ): Promise<renameMeetingResponse> => {
   return apiFetch<renameMeetingResponse>(getRenameMeetingUrl(meetingId), {
     ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(renameMeetingRequest),
+    ...jsonRequestOptions('PATCH', renameMeetingRequest, options?.headers),
   });
 };
 
@@ -1910,9 +1910,7 @@ export const setCurrentGroup = async (
 ): Promise<setCurrentGroupResponse> => {
   return apiFetch<setCurrentGroupResponse>(getSetCurrentGroupUrl(meetingId), {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(currentGroupRequest),
+    ...jsonRequestOptions('PUT', currentGroupRequest, options?.headers),
   });
 };
 
@@ -2017,9 +2015,7 @@ export const setFacilitator = async (
 ): Promise<setFacilitatorResponse> => {
   return apiFetch<setFacilitatorResponse>(getSetFacilitatorUrl(meetingId), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setFacilitatorRequest),
+    ...jsonRequestOptions('POST', setFacilitatorRequest, options?.headers),
   });
 };
 
@@ -2074,9 +2070,7 @@ export const createGroup = async (
 ): Promise<createGroupResponse> => {
   return apiFetch<createGroupResponse>(getCreateGroupUrl(meetingId), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createGroupRequest),
+    ...jsonRequestOptions('POST', createGroupRequest, options?.headers),
   });
 };
 
@@ -2126,9 +2120,7 @@ export const icebreakerGoto = async (
 ): Promise<icebreakerGotoResponse> => {
   return apiFetch<icebreakerGotoResponse>(getIcebreakerGotoUrl(meetingId), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(icebreakerGotoRequest),
+    ...jsonRequestOptions('POST', icebreakerGotoRequest, options?.headers),
   });
 };
 
@@ -2414,9 +2406,7 @@ export const setReady = async (
 ): Promise<setReadyResponse> => {
   return apiFetch<setReadyResponse>(getSetReadyUrl(meetingId), {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setReadyRequest),
+    ...jsonRequestOptions('PUT', setReadyRequest, options?.headers),
   });
 };
 
@@ -2474,9 +2464,7 @@ export const createReflection = async (
 ): Promise<createReflectionResponse> => {
   return apiFetch<createReflectionResponse>(getCreateReflectionUrl(meetingId), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createReflectionRequest),
+    ...jsonRequestOptions('POST', createReflectionRequest, options?.headers),
   });
 };
 
@@ -2535,9 +2523,7 @@ export const updateSettings = async (
 ): Promise<updateSettingsResponse> => {
   return apiFetch<updateSettingsResponse>(getUpdateSettingsUrl(meetingId), {
     ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(voteSettingsRequest),
+    ...jsonRequestOptions('PATCH', voteSettingsRequest, options?.headers),
   });
 };
 
@@ -2755,9 +2741,7 @@ export const createTask = async (
 ): Promise<createTaskResponse> => {
   return apiFetch<createTaskResponse>(getCreateTaskUrl(meetingId), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createTaskRequest),
+    ...jsonRequestOptions('POST', createTaskRequest, options?.headers),
   });
 };
 
@@ -2811,9 +2795,7 @@ export const setTimer = async (
 ): Promise<setTimerResponse> => {
   return apiFetch<setTimerResponse>(getSetTimerUrl(meetingId), {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(timerAction),
+    ...jsonRequestOptions('PUT', timerAction, options?.headers),
   });
 };
 
@@ -2920,9 +2902,7 @@ export const updateReflection = async (
 ): Promise<updateReflectionResponse> => {
   return apiFetch<updateReflectionResponse>(getUpdateReflectionUrl(reflectionId), {
     ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateReflectionRequest),
+    ...jsonRequestOptions('PATCH', updateReflectionRequest, options?.headers),
   });
 };
 
@@ -2972,9 +2952,7 @@ export const moveCard = async (
 ): Promise<moveCardResponse> => {
   return apiFetch<moveCardResponse>(getMoveCardUrl(reflectionId), {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(moveCardRequest),
+    ...jsonRequestOptions('PUT', moveCardRequest, options?.headers),
   });
 };
 
@@ -3176,9 +3154,7 @@ export const updateTask = async (
 ): Promise<updateTaskResponse> => {
   return apiFetch<updateTaskResponse>(getUpdateTaskUrl(taskId), {
     ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateTaskRequest),
+    ...jsonRequestOptions('PATCH', updateTaskRequest, options?.headers),
   });
 };
 
@@ -3233,9 +3209,7 @@ export const moveTask = async (
 ): Promise<moveTaskResponse> => {
   return apiFetch<moveTaskResponse>(getMoveTaskUrl(taskId), {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(moveTaskRequest),
+    ...jsonRequestOptions('PUT', moveTaskRequest, options?.headers),
   });
 };
 
@@ -3311,9 +3285,7 @@ export const createTeam = async (
 ): Promise<createTeamResponse> => {
   return apiFetch<createTeamResponse>(getCreateTeamUrl(), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(teamNameRequest),
+    ...jsonRequestOptions('POST', teamNameRequest, options?.headers),
   });
 };
 
@@ -3439,9 +3411,7 @@ export const renameTeam = async (
 ): Promise<renameTeamResponse> => {
   return apiFetch<renameTeamResponse>(getRenameTeamUrl(teamId), {
     ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(teamNameRequest),
+    ...jsonRequestOptions('PATCH', teamNameRequest, options?.headers),
   });
 };
 
@@ -3610,9 +3580,7 @@ export const createInvitation = async (
 ): Promise<createInvitationResponse> => {
   return apiFetch<createInvitationResponse>(getCreateInvitationUrl(teamId), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(inviteRequest),
+    ...jsonRequestOptions('POST', inviteRequest, options?.headers),
   });
 };
 
@@ -3737,9 +3705,7 @@ export const updateJoinLink = async (
 ): Promise<updateJoinLinkResponse> => {
   return apiFetch<updateJoinLinkResponse>(getUpdateJoinLinkUrl(teamId), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(joinLinkRequest),
+    ...jsonRequestOptions('POST', joinLinkRequest, options?.headers),
   });
 };
 
@@ -4012,9 +3978,7 @@ export const updateMember = async (
 ): Promise<updateMemberResponse> => {
   return apiFetch<updateMemberResponse>(getUpdateMemberUrl(teamId, userId), {
     ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(roleRequest),
+    ...jsonRequestOptions('PATCH', roleRequest, options?.headers),
   });
 };
 
@@ -4118,9 +4082,7 @@ export const createBoardTask = async (
 ): Promise<createBoardTaskResponse> => {
   return apiFetch<createBoardTaskResponse>(getCreateBoardTaskUrl(teamId), {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createBoardTaskRequest),
+    ...jsonRequestOptions('POST', createBoardTaskRequest, options?.headers),
   });
 };
 

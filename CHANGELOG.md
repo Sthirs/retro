@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/Sthirs/retro/compare/v1.1.1...v1.1.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update minor and patch updates ([#55](https://github.com/Sthirs/retro/issues/55)) ([836265a](https://github.com/Sthirs/retro/commit/836265ad5c2974c0221ee5a9711437c3533a9959))
+
 ## [1.1.1](https://github.com/Sthirs/retro/compare/v1.1.0...v1.1.1) (2026-12-07)
 
 

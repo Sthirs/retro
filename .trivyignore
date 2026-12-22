@@ -6,3 +6,8 @@
 # keys; the attack needs private-key decryption/signing, which we never do.
 # Drop this entry once openidconnect moves to rsa >= 0.10.
 CVE-2023-49092 exp:2027-06-30
+
+# DS-0026 — no HEALTHCHECK in the backend and frontend Dockerfiles. Kubernetes
+# ignores the instruction; the Helm chart defines liveness and readiness probes
+# for both services, and the distroless backend image has no shell to run one.
+DS-0026 exp:2027-12-31
